@@ -1,4 +1,4 @@
-# Monitoring the situation
+# Oculus Bellum
 
 Live map and feeds for the Caribbean, the Iran war, Ukraine, Africa, Colombia, Papua and the Pakistan–Afghanistan border.
 
