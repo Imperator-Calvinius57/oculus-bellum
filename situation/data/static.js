@@ -4,15 +4,18 @@
    estimates (location not published, or reported only as a region). Ranges are open-source
    nominal figures, not exact engagement envelopes. Edit freely: the page reads these arrays as-is. */
 window.SIT = {
-updated: '2026-12-26',
+updated: '2026-12-28',
 
 /* ------------------------------------------------------------------ theaters */
 theaters: [
  { id:'global', name:'Global', c:[22,25], z:2 },
  { id:'caribbean', name:'Caribbean', c:[19.5,-74], z:5,
-   status:'Buildup', level:3,
-   head:'US forces gather around Cuba; Trump says he will decide "over the next couple of weeks".',
+   status:'US strikes on Cuba', level:4,
+   head:'US aircraft struck drone and missile sites in Havana overnight (Dec 28); Trump warns of a "crippling" attack if Cuba responds.',
+   short:["Dec 28: US struck Cuban drone and missile sites in Havana (AP, Reuters).", "F-35s dropped Small Diameter Bombs on a weapons facility (Breaking Defense).", "Trump warns of a \"crippling\" attack if Cuba responds; Brazil leads regional condemnation."],
    brief:[
+    'Dec 28: overnight US strikes hit weapons sites tied to Cuba's drone and missile program in Havana, including near the Casablanca neighborhood. Trump called Cuba a "direct threat" and said the US "may go all the way" (AP, Reuters, NBC, Guardian).',
+    'Trump warned of a "crippling" attack if Cuba responds. Brazil led Latin American condemnation; AP describes a diplomatic rupture. Casualty figures not yet confirmed.',
     'Dec 24: the expeditionary sea base USS Hershel "Woody" Williams, carrying four 160th SOAR Black Hawks, sailed about 7 miles off eastern Cuba; the littoral combat ship USS Minneapolis-Saint Paul was seen off Las Tunas (Yahoo/IBT, Reuters-verified video).',
     'Dec 25–26: at least 22 USAF tankers repositioned to Florida in one day and three HC-130J rescue planes flew to the Florida Keys (AFP flight-data count).',
     'SOUTHCOM is running maritime and amphibious drills near Guantánamo; hundreds of Marines are reported heading to the base (Pentagon via ABC; analyst via Al Jazeera).',
@@ -23,6 +26,7 @@ theaters: [
  { id:'mideast', name:'Middle East', c:[27.5,51], z:5,
    status:'War (day 302)', level:4,
    head:'Iran war in its tenth month: US blockade of Iranian ports, two carriers in the Arabian Sea, no ceasefire talks.',
+   short:["War since Feb 28; truce collapsed in July and the US blockade resumed.", "Blockade: 174 ships turned back, 7 disabled (CENTCOM, Dec 20).", "IRGC hit 12+ ships in December; no ceasefire talks (Araghchi, Dec 25)."],
    brief:[
     'War began Feb 28, 2026 with US–Israeli strikes that killed Supreme Leader Ali Khamenei. 3,000+ strikes in the first 40 days (ACLED).',
     'Ceasefire Apr 8; Islamabad Memorandum signed Jun 17 (blockade lifted Jun 18); truce collapsed Jul 7–8 and the US blockade was re-imposed in July.',
@@ -34,6 +38,7 @@ theaters: [
  { id:'ukraine', name:'Ukraine', c:[48.6,35.5], z:6,
    status:'War (holiday truces)', level:4,
    head:'Short Christmas truces fray; Russia keeps pushing in Donetsk while Ukrainian drones hit refineries.',
+   short:["Holiday truces fray; Russia struck Kyiv as the first one ended.", "Russian advances near Bilohirya and Dobropillia (DeepState).", "Ukrainian drones keep hitting refineries; ~10 Russian plants halted."],
    brief:[
     'Three two-day holiday truces were agreed; both sides allege violations (Ukraine: 100+ in a day; Russia: 3,210). Russia struck Kyiv as the first truce ended; another 48-hour truce is planned for Jan 7.',
     'DeepState (Dec 26): Russian advance near Bilohirya (Zaporizhzhia); enemy infiltration east of Dobropillia (Dec 24).',
@@ -44,6 +49,7 @@ theaters: [
  { id:'africa', name:'Africa', c:[6,20], z:4,
    status:'Multiple wars', level:4,
    head:'Sudan\'s war spills toward Ethiopia; Tigray war resumes; M23 pushes on Uvira; JNIM squeezes Mali.',
+   short:["Sudan: RSF holds Darfur; drone strike on Ed Damazin camp (Dec 26).", "DR Congo: M23 reportedly took Sange near Uvira (Dec 22, disputed).", "Sahel: JNIM fuel blockade of Bamako; Tigray fighting resumed."],
    brief:[
     'Sudan: RSF holds Darfur since El Fasher fell (Oct 26–27, 2025) and much of Kordofan; SAF holds Khartoum, the north and east. Dec 26: RSF drone strike on a displacement camp in Ed Damazin; Dec 23: SAF closed ~265 km of the Ethiopia border.',
     'Ethiopia: Alliance for Survival (TPLF, Fano, OLA and others) formed in late Sep 2026; federal forces seized Mekelle in Oct 2026; Eritrea accused of backing the rebels.',
@@ -54,6 +60,7 @@ theaters: [
  { id:'colombia', name:'Colombia', c:[5.5,-74], z:6,
    status:'Insurgency', level:3,
    head:'New president De la Espriella ends peace talks; FARC dissidents, ELN and Clan del Golfo fight over coca and gold corridors.',
+   short:["President De la Espriella ended peace talks; military crackdown.", "ELN vs FARC dissidents in Catatumbo; 5,000 troops deployed.", "Cauca highway bomb killed 20 (Apr 25)."],
    brief:[
     'Abelardo de la Espriella took office Aug 7, 2026 in Cali, declaring talks with armed groups "completely exhausted" and promising a military crackdown and faster extraditions.',
     'Catatumbo: ELN vs FARC dissidents since Jan 16–19, 2025, ~80 killed and tens of thousands displaced; 5,000 soldiers deployed.',
@@ -64,6 +71,7 @@ theaters: [
  { id:'papua', name:'Papua', c:[-3.6,137], z:6,
    status:'Insurgency + riots', level:2,
    head:'Riots across Papua since Dec 2 after a hoax; 62 killed by Dec 4 as TNI presses TPNPB in Maybrat.',
+   short:["Riots since Dec 2 after a hoax: 62 dead, 9,100+ displaced.", "TNI operation in Maybrat broke up a TPNPB command (Oct).", "Paniai raid killed 5 (Nov 30); TPNPB says 4 were civilians."],
    brief:[
     'Dec 2, 2026: riots in Jayapura, Wamena, Nduga, Manokwari, Nabire, Mimika and Sorong after a false report of 18 Papuan students killed; 62 dead by Dec 4 (56 non-Papuan civilians), 9,100+ displaced.',
     'Dec 3: police shots in Amban, Manokwari killed 2 Papuan students. Dec 1: attack on a Papuan student dormitory in Kendari, Sulawesi (2 dead).',
@@ -73,6 +81,7 @@ theaters: [
  { id:'afpak', name:'Pakistan–Afghanistan', c:[32.5,69.5], z:6,
    status:'Border war', level:3,
    head:'Pakistan\'s "open war" on the Taliban: airstrikes in Paktika, Khost, Kunar and Kandahar; TTP and BLA attacks inside Pakistan.',
+   short:["Pakistan in \"open war\" with the Taliban since Feb 26.", "Airstrikes in Paktika, Khost, Kunar and Kandahar; talks failed.", "358 Afghan civilians killed, 115,000 displaced (to Oct 22)."],
    brief:[
     'Oct 9–19, 2025: Pakistani strikes in Kabul, Khost, Jalalabad and Paktika, border fighting at Spin Boldak; Doha ceasefire Oct 19; Istanbul talks failed.',
     'Feb 21, 2026: PAF strikes in Nangarhar, Paktika and Khost; Feb 26: Pakistan declares "open war" (Operation Ghazab lil-Haq).',
@@ -382,6 +391,7 @@ hubs: [
 /* ------------------------------------------------------------------ strikes and attacks
    [date, lat, lon, place, by, what, theater, killed, est]   by: US IL IR proxy UA RU CU VE PK AF TTP SAF RSF M23 JNIM other */
 strikes: [
+ ['2026-12-28',23.146,-82.337,'Havana (Casablanca area)','US','US strikes on drone and missile weapons sites; F-35s with Small Diameter Bombs reported (AP, Reuters, Breaking Defense)','caribbean',0,1],
  // ---- 2025 Iran (12-day war)
  ['2025-06-13',33.72,51.73,'Natanz','IL','Israeli opening strikes on nuclear sites, missile factories and commanders','mideast'],
  ['2025-06-22',34.885,50.996,'Fordow','US','Operation Midnight Hammer: B-2 strikes with bunker-busters','mideast'],
