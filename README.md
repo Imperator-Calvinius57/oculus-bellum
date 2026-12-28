@@ -2,7 +2,7 @@
 
 Live map and feeds for the Caribbean, the Iran war, Ukraine, Africa, Colombia, Papua and the Pakistan–Afghanistan border.
 
-**Open it: https://calvinmazloumbusiness-crypto.github.io/situation/**
+**Open it: https://imperator-calvinius57.github.io/oculus-bellum/**
 
 - `situation/index.html` is the page; `situation/data/static.js` is the hand-curated layer (bases, ranges, ships, strikes, corridors, briefs).
 - `tools/situation-feeds.py` collects news, Telegram, Bluesky, Mastodon, Lemmy, GDELT, NASA FIRMS, adsb.lol, Yahoo Finance and DeepStateMap. No API keys.
