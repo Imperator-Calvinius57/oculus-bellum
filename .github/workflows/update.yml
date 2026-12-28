@@ -1,0 +1,56 @@
+name: Update dashboard
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['.github/keepalive.txt', 'README.md']
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: Restore the GDELT rolling cache
+        uses: actions/cache@v4
+        with:
+          path: situation/data/cache
+          key: gdelt-${{ github.run_id }}
+          restore-keys: gdelt-
+      - name: Start from the last published data (a source that fails keeps its last good copy)
+        run: |
+          for f in live.js frontline.js; do
+            if curl -fsSL --max-time 60 "${{ steps.pages.outputs.base_url }}/data/$f?run=${{ github.run_id }}" -o "/tmp/$f" && [ -s "/tmp/$f" ]; then
+              mv "/tmp/$f" "situation/data/$f"
+            else
+              echo "no published $f yet"
+            fi
+          done
+      - name: Collect live feeds
+        run: python3 tools/situation-feeds.py
+      - name: Package the site
+        run: |
+          mkdir -p _site
+          rsync -a --exclude 'data/cache' situation/ _site/
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

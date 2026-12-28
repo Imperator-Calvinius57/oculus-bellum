@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitoring the situation</title>
+<meta name="claude:search" content="A global conflict monitoring dashboard with a live map of military bases, air-defense and missile ranges, carrier strike groups, troop hubs, dated strikes, blockade corridors and front lines across the Caribbean, Middle East, Ukraine, Africa, Colombia, Papua and the Pakistan–Afghanistan border. It streams news headlines, journalist and OSINT posts, forum threads and machine-coded conflict events beside the map, with country economic and military data below. Dark situation-room look, like an OSINT war map or a crisis watch board.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" onerror="this.onerror=null;this.href='vendor/leaflet.css'">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0a0f0e;--p1:#111917;--p2:#17211e;--p3:#1e2a26;--line:#26332f;--ink:#e8efec;--mute:#94a59f;--dim:#6b7c76;--hot:#ff5a4e;--live:#3ddc84;--warn:#f0b44c;
+--US:#5b9dff;--RU:#ff5c5c;--CN:#ffb020;--IR:#3ccf8e;--CU:#ff7ad9;--IL:#9ad0ff;--VE:#b38cff;--UA:#f4d35e;--other:#c8b8a0;
+--font:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;--head:Archivo,Inter,system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--font);overflow-x:clip}
+a{color:#8fd0ff}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid #8fd0ff;outline-offset:2px}
+.top{position:sticky;top:0;z-index:1200;background:rgba(10,15,14,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px 16px;max-width:1800px;margin:0 auto}
+.brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-right:auto}
+.brand h1{font:800 26px/1.05 var(--head);margin:0;letter-spacing:-.01em}
+.brand h1 i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--hot);margin-right:9px;vertical-align:2px;box-shadow:0 0 0 0 rgba(255,90,78,.6);animation:pulse 2s infinite}
+.brand span{color:var(--mute);font-size:13px}
+.clock{font-variant-numeric:tabular-nums;font-size:13px;color:var(--mute)}
+.clock b{color:var(--ink);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--p1);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--mute);white-space:nowrap}
+.chip i{width:7px;height:7px;border-radius:50%;background:var(--dim)}
+.chip.ok i{background:var(--live)}.chip.warn i{background:var(--warn)}.chip.bad i{background:var(--hot)}
+.ticker{display:flex;gap:28px;overflow-x:auto;padding:6px 16px;border-top:1px solid var(--line);font-size:13px;scrollbar-width:none;max-width:1800px;margin:0 auto}
+.ticker::-webkit-scrollbar{display:none}
+.tk{display:flex;flex:none;align-items:center;gap:8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tk>*{flex:none}.tk b{font-weight:600}.tk .n{color:var(--mute)}.up{color:#56d68b}.dn{color:#ff7a70}
+.snap{background:rgba(240,180,76,.12);color:#f3c87a;font-size:13px;padding:7px 16px;border-top:1px solid rgba(240,180,76,.25)}.snap[hidden]{display:none}
+.wrap{max-width:1800px;margin:0 auto;padding:0 16px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;margin-top:14px}
+@media(max-width:1100px){.stage{grid-template-columns:minmax(0,1fr)}}
+.mapbox{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#07100e;display:flex;flex-direction:column}
+.thbar{display:flex;gap:6px;overflow-x:auto;padding:8px;border-bottom:1px solid var(--line);background:var(--p1)}
+.thbar button{flex:none;border:1px solid var(--line);background:var(--p2);border-radius:8px;padding:7px 12px;font-size:13px;font-weight:600;min-height:36px;display:flex;align-items:center;gap:7px}
+.thbar button.on{background:var(--ink);color:#0a0f0e;border-color:var(--ink)}
+.lvl{width:8px;height:8px;border-radius:2px;background:var(--dim)}
+.lvl.l2{background:var(--warn)}.lvl.l3{background:#ff8a3d}.lvl.l4{background:var(--hot)}
+#map{height:min(74vh,820px);min-height:520px;background:#0a1a22}
+.leaflet-container{font:13px/1.45 var(--font);background:#0a1a22}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--p2);color:var(--ink);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.leaflet-popup-content{margin:12px 14px;max-width:340px}
+.leaflet-popup-close-button{color:var(--mute)!important}
+.leaflet-tooltip{background:var(--p2);color:var(--ink);border:1px solid var(--line);box-shadow:none;font-size:12px}
+.leaflet-tooltip-top:before{border-top-color:var(--line)}
+.leaflet-control-attribution{background:rgba(10,15,14,.7)!important;color:var(--dim)!important;font-size:10px}
+.leaflet-control-attribution a{color:var(--mute)!important}
+.leaflet-bar a{background:var(--p2)!important;color:var(--ink)!important;border-color:var(--line)!important}
+.clab span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;color:#8a9e97;font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;text-shadow:0 0 3px #0a1a22,0 0 2px #0a1a22}
+.ringlab{background:rgba(10,15,14,.82);border:0;color:var(--ink);font-size:11px;padding:1px 6px}
+.ringlab:before{display:none}
+.navlab{background:transparent;border:0;box-shadow:none;color:#cfe0ff;font-size:11px;font-weight:600;text-shadow:0 0 3px #000,0 0 6px #000;padding:0}
+.navlab:before{display:none}
+.pop h3{font:700 15px/1.25 var(--head);margin:0 0 4px}
+.pop .meta{color:var(--mute);font-size:12px;margin-bottom:6px}
+.pop p{margin:6px 0}
+.pop .src{color:var(--dim);font-size:11px}
+.pop .tag{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:11px;margin:2px 3px 0 0;color:var(--mute)}
+.pop .est{color:var(--warn)}
+.pop ul{margin:6px 0;padding-left:16px}
+.pop button{border:1px solid var(--line);background:var(--p3);border-radius:6px;padding:4px 9px;font-size:12px;margin-top:6px}
+.panel{position:absolute;z-index:800;background:rgba(17,25,23,.95);border:1px solid var(--line);border-radius:10px;backdrop-filter:blur(6px)}
+.layers{top:62px;right:10px;width:250px;max-height:calc(100% - 150px);overflow:auto;padding:10px 12px;font-size:13px}
+.layers.closed .lbody{display:none}.layers.closed{width:auto}
+.layers h4{font:700 12px/1 var(--font);color:var(--mute);margin:12px 0 6px}
+.layers h4:first-of-type{margin-top:8px}
+.lhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lhead b{font:700 14px var(--head)}
+.lhead button{border:1px solid var(--line);background:var(--p2);border-radius:6px;padding:3px 8px;font-size:12px;min-height:30px}
+.lrow{display:flex;align-items:center;gap:8px;padding:3px 0;cursor:pointer;min-height:28px}
+.lrow input{width:16px;height:16px;accent-color:#8fd0ff;margin:0}
+.lrow .c{margin-left:auto;color:var(--dim);font-size:11px;font-variant-numeric:tabular-nums}
+.sw{width:11px;height:11px;border-radius:3px;flex:none}
+.owners{display:flex;flex-wrap:wrap;gap:4px}
+.owners button{border:1px solid var(--line);background:var(--p2);border-radius:6px;padding:3px 7px;font-size:12px;display:flex;align-items:center;gap:5px;min-height:30px;opacity:.45}
+.owners button.on{opacity:1}
+.timebar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 10px;border-top:1px solid var(--line);background:var(--p1);font-size:13px}
+.timebar input[type=range]{flex:1 1 240px;accent-color:var(--hot);height:28px}
+.timebar .d{font:700 15px var(--head);min-width:108px;font-variant-numeric:tabular-nums}
+.timebar button,.timebar select{border:1px solid var(--line);background:var(--p2);border-radius:6px;padding:5px 10px;min-height:34px;font-size:13px}
+.timebar .presets{display:flex;gap:6px;flex-wrap:wrap}
+.rings{left:10px;bottom:10px;padding:8px 10px;font-size:12px;max-width:320px;display:none}
+.rings.on{display:block}
+.rings b{font-size:12px}
+.rings ul{margin:4px 0;padding-left:16px;max-height:120px;overflow:auto}
+.rings button{border:1px solid var(--line);background:var(--p3);border-radius:6px;padding:3px 8px;font-size:12px;margin-top:4px}
+.basenote{position:absolute;left:10px;top:62px;z-index:700;font-size:11px;color:var(--mute);padding:3px 8px;display:none}
+.basenote.on{display:block}
+.rail{border:1px solid var(--line);border-radius:12px;background:var(--p1);display:flex;flex-direction:column;height:calc(min(74vh,820px) + 112px);min-height:640px}
+@media(max-width:1100px){.rail{height:760px}}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;padding:11px 4px;font-size:13px;font-weight:600;color:var(--mute);min-height:44px}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--hot)}
+.tabs button span{display:block;font-size:11px;font-weight:500;color:var(--dim)}
+.rfilters{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line)}
+.rfilters select,.rfilters input{border:1px solid var(--line);background:var(--p2);border-radius:6px;padding:6px 8px;font-size:16px;min-height:36px}
+.rfilters input{flex:1 1 120px}
+.rfilters select{flex:0 1 150px}
+.rnote{font-size:11px;color:var(--dim);padding:6px 12px;border-bottom:1px solid var(--line)}
+.feed{flex:1;overflow-y:auto;padding:4px 0}
+.it{padding:10px 12px;border-bottom:1px solid var(--line);font-size:13.5px}
+.it.new{box-shadow:inset 3px 0 0 var(--hot)}
+.it .h{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;color:var(--mute);font-size:12px;margin-bottom:3px}
+.it .h b{color:var(--ink);font-weight:600}
+.it .h .k{color:var(--dim)}
+.it .h time{margin-left:auto;font-variant-numeric:tabular-nums}
+.it .t{white-space:pre-line;overflow:hidden;display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.it a.t{color:var(--ink);text-decoration:none;font-weight:600;-webkit-line-clamp:4}
+.it a.t:hover{text-decoration:underline}
+.it img{display:block;max-width:100%;max-height:180px;border-radius:6px;margin-top:6px;object-fit:cover}
+.it .f{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:5px;font-size:12px;color:var(--dim)}
+.it .f a{color:#8fd0ff}
+.th{display:inline-block;font-size:10.5px;border-radius:4px;padding:0 5px;background:var(--p3);color:var(--mute)}
+.empty{padding:24px 14px;color:var(--mute);font-size:13px}
+section.blk{margin-top:34px}
+section.blk>h2{font:800 30px/1.05 var(--head);margin:0 0 6px;letter-spacing:-.01em}
+section.blk>p.lead{color:var(--mute);margin:0 0 16px;max-width:900px}
+.briefs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:14px}
+.card{border:1px solid var(--line);background:var(--p1);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.card .ch{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.card h3{font:800 20px/1.1 var(--head);margin:0}
+.badge{font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px;background:var(--p3);color:var(--ink)}
+.badge.l4{background:rgba(255,90,78,.18);color:#ff8f86}.badge.l3{background:rgba(255,138,61,.16);color:#ffad78}.badge.l2{background:rgba(240,180,76,.15);color:#f3c87a}
+.card .hd{font-weight:600;font-size:15px}
+.card ul{margin:0;padding-left:18px;color:#cfdad6;font-size:13.5px}
+.card li{margin:3px 0}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.fact{background:var(--p2);border-radius:8px;padding:8px 10px}
+.fact b{display:block;font:800 22px/1.1 var(--head);font-variant-numeric:tabular-nums}
+.fact span{font-size:12px;color:var(--mute)}
+.card .latest{font-size:13px;border-top:1px solid var(--line);padding-top:8px}
+.card .latest a{display:block;color:var(--ink);text-decoration:none;margin:4px 0}
+.card .latest a:hover{text-decoration:underline}
+.card .latest small{color:var(--dim)}
+.card .go{align-self:flex-start;border:1px solid var(--line);background:var(--p2);border-radius:8px;padding:7px 12px;font-weight:600;font-size:13px;min-height:38px}
+.gantt{border:1px solid var(--line);background:var(--p1);border-radius:12px;padding:12px;overflow-x:auto}
+.gantt svg{display:block}
+.gtip{position:fixed;z-index:3000;pointer-events:none;background:var(--p2);border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:12px;display:none;max-width:280px}
+.two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.tbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center}
+.tbar select,.tbar input{border:1px solid var(--line);background:var(--p2);border-radius:6px;padding:7px 9px;font-size:16px;min-height:40px}
+.tbar .cnt{color:var(--mute);font-size:13px;margin-left:auto}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--p1)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:600;font-size:12px;position:sticky;top:0;background:var(--p2);cursor:pointer;white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tbody tr:hover{background:var(--p2)}
+tr.click{cursor:pointer}
+.by{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.by i{width:9px;height:9px;border-radius:50%}
+.tablebox{max-height:560px;overflow:auto}
+.notes{columns:2 380px;column-gap:28px;color:#cfdad6;font-size:13.5px}
+.notes p{margin:0 0 10px;break-inside:avoid}
+.notes b{color:var(--ink)}
+footer{color:var(--dim);font-size:12px;padding:30px 0 40px}
+.loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mute);z-index:600;pointer-events:none}
+.pulse{width:18px;height:18px;border-radius:50%;border:2px solid var(--hot);animation:ring 1.6s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,90,78,.6)}70%{box-shadow:0 0 0 10px rgba(255,90,78,0)}100%{box-shadow:0 0 0 0 rgba(255,90,78,0)}}
+@keyframes ring{0%{transform:scale(.4);opacity:1}100%{transform:scale(1.6);opacity:0}}
+@media(prefers-reduced-motion:reduce){.brand h1 i,.pulse{animation:none}}
+@media(max-width:600px){.brand h1{font-size:21px}#map{height:62vh;min-height:420px}.layers{width:calc(100% - 20px);max-height:55%}section.blk>h2{font-size:24px}table{font-size:13px}
+.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 10px;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);white-space:normal}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+ <div class="bar">
+  <div class="brand"><h1><i></i>Monitoring the situation</h1><span>Caribbean · Middle East · Ukraine · Africa · Colombia · Papua · Pakistan–Afghanistan</span></div>
+  <div class="clock" id="clock">—</div>
+  <div class="chips" id="chips"></div>
+ </div>
+ <div class="ticker" id="ticker"></div>
+ <div class="snap" id="snap" hidden></div>
+</header>
+
+<main class="wrap">
+ <div class="stage">
+  <div class="mapbox" id="mapbox">
+   <div class="thbar" id="thbar" role="tablist" aria-label="Theater"></div>
+   <div style="position:relative">
+    <div id="map" role="application" aria-label="Situation map"></div>
+    <div class="loading" id="maploading"><div class="pulse"></div></div>
+    <div class="panel layers" id="layers"></div>
+    <div class="panel rings" id="rings"></div>
+    <div class="panel basenote" id="basenote">Offline basemap: country outlines only.</div>
+   </div>
+   <div class="timebar">
+    <button id="play" aria-label="Play history">Play</button>
+    <span class="d" id="tlabel">—</span>
+    <input type="range" id="tslider" min="0" max="100" value="100" aria-label="Show events up to this date">
+    <select id="twin" aria-label="Time window"><option value="0">All up to date</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option></select>
+    <div class="presets" id="presets"></div>
+   </div>
+  </div>
+
+  <aside class="rail" aria-label="Live feeds">
+   <div class="tabs" id="tabs">
+    <button data-t="news" class="on">News<span id="n-news">—</span></button>
+    <button data-t="people">Journalists &amp; OSINT<span id="n-people">—</span></button>
+    <button data-t="forums">Forums<span id="n-forums">—</span></button>
+    <button data-t="events">Live events<span id="n-events">—</span></button>
+   </div>
+   <div class="rfilters">
+    <select id="fth" aria-label="Theater filter"></select>
+    <select id="fsrc" aria-label="Source filter"></select>
+    <input id="fq" type="search" placeholder="Filter…" aria-label="Filter text">
+   </div>
+   <div class="rnote" id="rnote"></div>
+   <div class="feed" id="feed"></div>
+  </aside>
+ </div>
+
+ <section class="blk" id="theaters">
+  <h2>Theaters at a glance</h2>
+  <p class="lead">What changed most recently in each theater, the figures that matter, and the latest headlines from the live feed. Briefs were compiled on <span id="briefdate"></span>; the headline list under each card updates with the feed.</p>
+  <div class="briefs" id="briefs"></div>
+ </section>
+
+ <section class="blk" id="posture">
+  <h2>Force posture since mid-2025</h2>
+  <p class="lead">US carrier and amphibious deployments and blockades by theater. Faded ends mark dates estimated from reporting. Vertical lines are turning points; hover a bar for details.</p>
+  <div class="two">
+   <div class="gantt" id="gantt"></div>
+   <div class="gantt" id="troops"></div>
+  </div>
+ </section>
+
+ <section class="blk" id="strikes">
+  <h2>Strike and attack log</h2>
+  <p class="lead">Every dated strike, raid and attack on the map, newest first. Choose a row to fly to it. Locations marked "est." are reported only as a region.</p>
+  <div class="tbar">
+   <select id="sth" aria-label="Theater"></select>
+   <select id="sby" aria-label="Attacker"></select>
+   <input id="sq" type="search" placeholder="Place or target…" aria-label="Search strikes">
+   <span class="cnt" id="scount"></span>
+  </div>
+  <div class="scroll tablebox"><table class="stack" id="stable"><thead><tr><th>Date</th><th>Theater</th><th>Place</th><th>By</th><th>What happened</th><th class="n">Killed</th></tr></thead><tbody></tbody></table></div>
+ </section>
+
+ <section class="blk" id="countries">
+  <h2>Economic and military data</h2>
+  <p class="lead" id="econlead"></p>
+  <div class="tbar"><select id="cth" aria-label="Theater"></select><span class="cnt" id="ccount"></span></div>
+  <div class="scroll tablebox"><table id="ctable"><thead><tr><th data-k="n" class="name">Country</th><th data-k="gdp" class="n">GDP 2026, $bn</th><th data-k="g" class="n">Growth 2026</th><th data-k="inf" class="n">Inflation 2026</th><th data-k="un" class="n">Unemployment</th><th data-k="debt" class="n">Gov. debt, % GDP</th><th data-k="pc" class="n">GDP per person</th><th data-k="mil" class="n">Military spend, $bn</th><th data-k="milgdp" class="n">Military, % GDP</th><th data-k="pers" class="n">Armed forces</th><th data-k="note">Notes</th></tr></thead><tbody></tbody></table></div>
+ </section>
+
+ <section class="blk" id="sources">
+  <h2>Sources and method</h2>
+  <div class="notes" id="notes">
+   <p><b>Live feeds.</b> A collector (<code>tools/situation-feeds.py</code>, every 10–15 minutes) gathers Google News searches and outlet RSS feeds (BBC, Al Jazeera, Guardian, NPR, France 24, DW, Kyiv Independent, Ukrainska Pravda, Meduza, TWZ, Breaking Defense, gCaptain, Maritime Executive, Long War Journal, Radio Dabanga, Dawn, CiberCuba, 14ymedio), public Telegram channel previews, Bluesky accounts of outlets, journalists and OSINT analysts, Mastodon hashtags and the journa.host journalists' server, Lemmy forum posts, GDELT events, NASA FIRMS hotspots, adsb.lol military aircraft and Yahoo Finance quotes. The page also reads Bluesky, Mastodon, Lemmy and DeepStateMap straight from your browser, so those update within minutes.</p>
+   <p><b>Eyewitness and OSINT posts are unverified.</b> Telegram aggregators, citizen channels and state media are labeled as such. Persian, Spanish, Ukrainian and Russian posts carry a Translate link.</p>
+   <p><b>Live events</b> are machine-coded by GDELT from news articles (CAMEO codes 15, 18–20: military posture, assaults, fighting, mass violence) and geolocated to a city. They show where fighting is being reported, not confirmed incidents; one article is one event.</p>
+   <p><b>Fire hotspots</b> (NASA FIRMS VIIRS, last 24 h) include gas flares and crop burning as well as strike fires. In Africa, Colombia and the Caribbean only intense fires (25 MW+) are kept.</p>
+   <p><b>Ukraine front line</b> is DeepStateMap: occupied, unconfirmed and liberated areas, Russian unit positions, headquarters, airfields and attack directions. Ukrainian unit positions are not published. Use the front-line date picker in the layer panel to compare with any earlier snapshot (1,800+ since 2022).</p>
+   <p><b>Installations</b> are public, well-documented sites placed from open-source references; air-defense and missile sites marked "est." are approximate, and many Iranian systems were reported destroyed in 2024–26. Ranges are nominal open-source figures (unrefueled combat radius for aircraft); real coverage depends on terrain, altitude, readiness and munitions.</p>
+   <p><b>Carrier and ship positions</b> come from the TWZ Carrier Tracker and USNI Fleet Tracker (Dec 14 and 21, 2026) and press sightings; at-sea positions are placed in the reported sea area, not at exact coordinates. Submarine positions are never published.</p>
+   <p><b>Troop hubs</b> are estimates: public pre-war US basing figures, press reporting and order-of-battle arithmetic. Wartime totals are not published.</p>
+   <p><b>Strike log</b> compiled from Wikipedia's 2026 Iran war, Russo-Ukrainian war timelines and Southern Spear articles, CFR's Global Conflict Tracker, Iran International, TWZ, AP, Reuters and Al Jazeera reporting, and the war log in this project. Death tolls are as first reported and often disputed.</p>
+   <p><b>Economic data</b>: IMF World Economic Outlook (2026 projections) via the DataMapper API; military spending is SIPRI data via the World Bank (latest year available); armed forces personnel are IISS data via the World Bank. Cuba and Afghanistan are not covered by the IMF.</p>
+  </div>
+ </section>
+ <footer id="foot"></footer>
+</main>
+<div class="gtip" id="gtip"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>if (!window.L) document.write('<script src="vendor/leaflet.js"><\/script>')</script>
+<script src="data/world.js"></script>
+<script src="data/static.js"></script>
+<script src="data/econ.js"></script>
+<script src="data/live.js"></script>
+<script src="data/frontline.js"></script>
+<script>
+{
+const SITE = 'https://calvinmazloumbusiness-crypto.github.io/situation/'; // public live site (GitHub Pages); set when the site is created
+const S = window.SIT, E = window.ECON || {rows:[]};
+let LIVE = window.LIVE || {fetched:null, news:[], telegram:[], bluesky:[], forums:[], gdelt:[], firms:[], aircraft:{ac:[]}, markets:[], status:{}, at:{}};
+let FL = window.FRONTLINE || null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const okUrl = u => typeof u === 'string' && /^https?:\/\//i.test(u) ? u : null;
+const TH = {}; S.theaters.forEach(t => TH[t.id] = t);
+const THN = id => (TH[id] && TH[id].name) || id || '';
+const OWN = {US:'United States',RU:'Russia',CN:'China',IR:'Iran',CU:'Cuba',IL:'Israel',VE:'Venezuela',UA:'Ukraine',other:'Other / non-state'};
+const BYN = {US:'United States',IL:'Israel',IR:'Iran',proxy:'Iran-aligned groups',UA:'Ukraine',RU:'Russia',CU:'Cuba',VE:'Venezuela',PK:'Pakistan',AF:'Afghan Taliban',TTP:'TTP / Baloch militants',SAF:'Sudan army (SAF)',RSF:'RSF',M23:'M23 / FRN',JNIM:'JNIM / FLA',other:'Other / unattributed'};
+const BYC = {US:'#5b9dff',IL:'#9ad0ff',IR:'#3ccf8e',proxy:'#1f9e6b',UA:'#f4d35e',RU:'#ff5c5c',CU:'#ff7ad9',VE:'#b38cff',PK:'#6fd0c5',AF:'#d0a46f',TTP:'#d38b6f',SAF:'#8fb3ff',RSF:'#ff8a3d',M23:'#ff6f91',JNIM:'#e0a030',other:'#c8b8a0'};
+const OC = o => getComputedStyle(document.documentElement).getPropertyValue('--' + (OWN[o] ? o : 'other')).trim() || '#c8b8a0';
+const TYPEN = {air:'Air base',naval:'Naval base',army:'Army / garrison',ad:'Air defense',missile:'Missile base',nuclear:'Nuclear site',sigint:'Radar / SIGINT',hq:'Headquarters',energy:'Energy / port',drone:'Drone base'};
+const TODAY = new Date(); TODAY.setHours(0,0,0,0);
+const pd = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const fmtD = d => d.toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'});
+const fmtDs = s => s ? fmtD(pd(s)) : '';
+const ago = iso => { if (!iso) return '—'; const s = (Date.now() - new Date(iso).getTime()) / 1000; if (s < 60) return 'now'; if (s < 3600) return Math.round(s/60) + 'm'; if (s < 86400) return Math.round(s/3600) + 'h'; return Math.round(s/86400) + 'd'; };
+const num = (v, d=1) => v == null || isNaN(v) ? '—' : Number(v).toLocaleString('en-US', {maximumFractionDigits:d, minimumFractionDigits:d});
+const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('sitmon.' + k)); localStorage.setItem('sitmon.' + k, JSON.stringify(v)); } catch (e) { return null; } };
+
+/* ------------------------------------------------------------------ clock and status chips */
+function tick() {
+ const n = new Date();
+ $('clock').innerHTML = '<b>' + n.toISOString().slice(11,16) + ' UTC</b> · ' + esc(n.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})) + ' local · ' + esc(n.toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric'}));
+}
+tick(); setInterval(tick, 15000);
+const direct = {bluesky:null, masto:null, lemmy:null, deepstate:null};
+function chips() {
+ const at = LIVE.at || {}, st = LIVE.status || {};
+ const c = (label, iso, live) => { const a = live || iso; const s = a ? (Date.now() - new Date(a).getTime())/60000 : 1e9; const cls = s < 40 ? 'ok' : s < 360 ? 'warn' : 'bad'; return '<span class="chip ' + cls + '" title="' + esc(label + (live ? ': read directly from the source' : ': collector snapshot')) + '"><i></i>' + esc(label) + ' ' + (live ? 'live' : ago(iso)) + '</span>'; };
+ $('chips').innerHTML = [c('News', at.news), c('People', at.telegram, direct.bluesky), c('Forums', at.forums, direct.masto), c('Events', st.gdelt && st.gdelt.latest), c('Front line', FL && FL.fetched, direct.deepstate), c('Aircraft', LIVE.aircraft && LIVE.aircraft.at)].join('');
+}
+function ticker() {
+ const m = LIVE.markets || [];
+ $('ticker').innerHTML = m.length ? m.map(x => {
+  const sp = x.spark || [], mn = Math.min(...sp), mx = Math.max(...sp);
+  const pts = sp.map((v,i) => (i * 40 / Math.max(1, sp.length-1)).toFixed(1) + ',' + (14 - (mx > mn ? (v - mn) / (mx - mn) * 12 : 6)).toFixed(1)).join(' ');
+  const cl = x.chg > 0 ? 'up' : x.chg < 0 ? 'dn' : '';
+  return '<span class="tk"><span class="n">' + esc(x.n) + '</span><b>' + esc(x.c || '') + num(x.v, x.v > 1000 ? 0 : 2) + '</b><span class="' + cl + '">' + (x.chg == null ? '' : (x.chg > 0 ? '+' : '') + num(x.chg, 2) + '%') + '</span><svg width="40" height="16" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="' + (x.chg >= 0 ? '#56d68b' : '#ff7a70') + '" stroke-width="1.4"/></svg></span>';
+ }).join('') : '<span class="tk n">Market quotes appear after the first collector run.</span>';
+}
+
+/* ------------------------------------------------------------------ map */
+const map = L.map('map', {preferCanvas:true, worldCopyJump:true, minZoom:2, zoomControl:true, attributionControl:true}).setView(S.theaters[0].c, S.theaters[0].z);
+map.createPane('base'); map.getPane('base').style.zIndex = 150;
+map.createPane('zones'); map.getPane('zones').style.zIndex = 380;
+map.createPane('labels'); map.getPane('labels').style.zIndex = 395; map.getPane('labels').style.pointerEvents = 'none';
+map.createPane('rings'); map.getPane('rings').style.zIndex = 390; map.getPane('rings').style.pointerEvents = 'none';
+const canvas = L.canvas({padding:0.3});
+const world = L.geoJSON(window.WORLD || null, {pane:'base', interactive:true, style:{color:'#45594f', weight:0.7, fillColor:'#1f2c27', fillOpacity:1}, onEachFeature:(f, l) => l.bindTooltip(esc(f.properties.n), {sticky:true, direction:'top', opacity:0.9})}).addTo(map);
+let baseMode = 'vector';
+const L_labels = L.layerGroup().addTo(map);
+function buildLabels() {
+ L_labels.clearLayers();
+ if (baseMode !== 'vector') return;
+ const z = map.getZoom();
+ (window.WORLD_LABELS || []).forEach(([n, la, lo, ml]) => { if (ml > z + 0.6) return; L_labels.addLayer(L.marker([la, lo], {pane:'labels', interactive:false, keyboard:false, icon:L.divIcon({className:'clab', iconSize:[0,0], html:'<span>' + esc(n) + '</span>'})})); });
+}
+/* Keyless basemaps: Esri's public ArcGIS Online tile services need no API key (CARTO's now do). */
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+const tiles = {
+ dark: L.tileLayer(ESRI + 'Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {maxNativeZoom:16, maxZoom:18, attribution:'Basemap © Esri, HERE, Garmin, © OpenStreetMap contributors'}),
+ sat: L.tileLayer(ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxNativeZoom:18, maxZoom:18, attribution:'Imagery © Esri, Maxar, Earthstar Geographics'})
+};
+const tileLabels = {
+ dark: L.tileLayer(ESRI + 'Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {pane:'labels', maxNativeZoom:16, maxZoom:18}),
+ sat: L.tileLayer(ESRI + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {pane:'labels', maxNativeZoom:18, maxZoom:18})
+};
+let tileOk = 0, tileErr = 0;
+Object.values(tiles).forEach(t => { t.on('tileload', () => { tileOk++; }); t.on('tileerror', () => { tileErr++; if (tileErr > 6 && !tileOk) setBase('vector', true); }); });
+function setBase(mode, forced) {
+ Object.values(tiles).concat(Object.values(tileLabels)).forEach(t => map.removeLayer(t));
+ baseMode = mode;
+ if (mode !== 'vector') { tiles[mode].addTo(map); tileLabels[mode].addTo(map); world.setStyle({fillOpacity:0, color:'#30403a', weight:0.4}); }
+ else world.setStyle({fillOpacity:1, color:'#45594f', weight:0.7});
+ $('basenote').classList.toggle('on', !!forced);
+ buildLabels();
+ document.querySelectorAll('input[name=base]').forEach(i => i.checked = i.value === mode);
+ if (!forced) store('base', mode);
+}
+map.attributionControl.setPrefix('Leaflet');
+
+/* glyphs */
+const SH = {
+ air:'<path d="M8 1 L9.6 6.2 L15 8.2 L15 9.6 L9.6 8.6 L9.2 12.6 L11 14 L11 15 L8 14.2 L5 15 L5 14 L6.8 12.6 L6.4 8.6 L1 9.6 L1 8.2 L6.4 6.2 Z"/>',
+ naval:'<path d="M8 1.5 L14.5 8 L8 14.5 L1.5 8 Z"/>',
+ army:'<rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/>',
+ ad:'<circle cx="8" cy="8" r="6.2" fill="none" stroke-width="2.2"/><circle cx="8" cy="8" r="2.4"/>',
+ missile:'<path d="M8 1.2 L14.6 14 L1.4 14 Z"/>',
+ nuclear:'<path d="M8 1.5 L13.6 4.75 L13.6 11.25 L8 14.5 L2.4 11.25 L2.4 4.75 Z"/><circle cx="8" cy="8" r="2" fill="#0a0f0e"/>',
+ sigint:'<path d="M3 13 A7 7 0 0 1 13 3" fill="none" stroke-width="2"/><path d="M5.5 10.5 A3.5 3.5 0 0 1 10.5 5.5" fill="none" stroke-width="2"/><circle cx="4" cy="12" r="2"/>',
+ hq:'<path d="M8 1 L9.9 5.9 L15 6.1 L11 9.3 L12.4 14.4 L8 11.5 L3.6 14.4 L5 9.3 L1 6.1 L6.1 5.9 Z"/>',
+ energy:'<path d="M8 1.5 C11 6 13 8.6 13 10.5 A5 5 0 0 1 3 10.5 C3 8.6 5 6 8 1.5 Z"/>',
+ drone:'<path d="M8 3 L14 11 L8 9 L2 11 Z"/>'
+};
+const glyph = (t, col, size=16, est) => L.divIcon({className:'', iconSize:[size,size], iconAnchor:[size/2,size/2],
+ html:'<svg width="' + size + '" height="' + size + '" viewBox="0 0 16 16" fill="' + col + '" stroke="' + col + '" style="filter:drop-shadow(0 0 1.5px #000)' + (est ? ';opacity:.8' : '') + '">' + (SH[t] || SH.army) + '</svg>'});
+const shipIcon = (col, k) => L.divIcon({className:'', iconSize:[26,26], iconAnchor:[13,13],
+ html:'<svg width="26" height="26" viewBox="0 0 26 26" style="filter:drop-shadow(0 0 2px #000)"><circle cx="13" cy="13" r="12" fill="rgba(10,15,14,.75)" stroke="' + col + '" stroke-width="1.5"/>' + (k === 'CSG' ? '<path d="M5 15 L21 15 L19 18 L7 18 Z M9 12 L17 12 L17 15 L9 15 Z M6 11 L20 11 L20 12 L6 12 Z" fill="' + col + '"/>' : k === 'ARG' ? '<path d="M5 15 L21 15 L19 18 L7 18 Z M8 11 L18 11 L18 15 L8 15 Z" fill="' + col + '"/>' : k === 'SSN' ? '<path d="M5 14 Q13 9 21 14 Q13 18 5 14 Z M12 9 L14 9 L14 12 L12 12 Z" fill="' + col + '"/>' : '<path d="M6 15 L20 15 L18 18 L8 18 Z M11 10 L15 10 L15 15 L11 15 Z" fill="' + col + '"/>') + '</svg>'});
+const planeIcon = tr => L.divIcon({className:'', iconSize:[18,18], iconAnchor:[9,9], html:'<svg width="18" height="18" viewBox="0 0 16 16" style="transform:rotate(' + (tr || 0) + 'deg);filter:drop-shadow(0 0 1.5px #000)" fill="#d8f3ff">' + SH.air + '</svg>'});
+
+/* geodesic circle */
+function gcircle(la, lo, km, n=128) {
+ const R = 6371, d = km / R, p1 = la * Math.PI/180, l1 = lo * Math.PI/180, out = [];
+ for (let i = 0; i <= n; i++) {
+  const b = 2 * Math.PI * i / n;
+  const p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(b));
+  let l2 = l1 + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2));
+  let lon = l2 * 180/Math.PI; while (lon - lo > 180) lon -= 360; while (lon - lo < -180) lon += 360;
+  out.push([p2 * 180/Math.PI, lon]);
+ }
+ return out;
+}
+
+/* range rings */
+const ringLayer = L.layerGroup().addTo(map);
+let ringList = [];
+function ringsFor(name, la, lo, keys, col) {
+ const out = [];
+ (keys || []).forEach(k => { const s = S.sys[k]; if (!s) return; s.r.forEach(([km, lab], i) => out.push({km, lab, kind:s.k, col, key:k, i})); });
+ return out;
+}
+function drawRings(title, la, lo, rings, add) {
+ if (!add) { ringLayer.clearLayers(); ringList = []; }
+ rings.sort((a,b) => b.km - a.km).forEach(r => {
+  const dash = r.kind === 'ad' ? null : r.kind === 'air' ? '8 6' : '2 6';
+  const poly = L.polygon(gcircle(la, lo, r.km), {pane:'rings', interactive:false, color:r.col, weight:r.kind === 'ad' ? 2 : 1.6, dashArray:dash, fillColor:r.col, fillOpacity:r.kind === 'ad' ? 0.07 : 0.025});
+  ringLayer.addLayer(poly);
+  const top = gcircle(la, lo, r.km, 4)[0];
+  ringLayer.addLayer(L.tooltip({permanent:true, direction:'top', className:'ringlab', offset:[0,-2]}).setLatLng(top).setContent(esc(r.lab + ' · ' + r.km.toLocaleString() + ' km')));
+  ringList.push(title + ': ' + r.lab + ' (' + r.km.toLocaleString() + ' km)');
+ });
+ const box = $('rings');
+ box.classList.toggle('on', ringList.length > 0);
+ box.innerHTML = '<b>Range rings</b><ul>' + ringList.slice(0, 40).map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><span style="color:var(--dim)">Solid: air defense · dashed: aircraft radius · dotted: missiles</span><br><button id="clearrings">Clear rings</button>';
+ $('clearrings').onclick = () => { ringLayer.clearLayers(); L_sel.clearLayers(); ringList = []; box.classList.remove('on'); };
+}
+function allAD() {
+ const b = map.getBounds(); let n = 0;
+ ringLayer.clearLayers(); ringList = [];
+ L_sites.eachLayer(m => { const s = m.options.site; if (s && b.contains(m.getLatLng()) && (s.sys || []).some(k => S.sys[k] && S.sys[k].k === 'ad')) { drawRings(s.n, s.la, s.lo, ringsFor(s.n, s.la, s.lo, s.sys.filter(k => S.sys[k].k === 'ad'), OC(s.o)), true); n++; } });
+ if (!n) { $('rings').classList.add('on'); $('rings').innerHTML = '<b>Range rings</b><p style="margin:4px 0">No air-defense sites in view. Zoom or pan to one, or turn its owner on.</p>'; }
+}
+
+/* popups */
+function sysList(keys) {
+ return (keys || []).map(k => S.sys[k] ? '<span class="tag">' + esc(k) + ' ' + S.sys[k].r.map(r => r[0].toLocaleString() + ' km').join(' / ') + '</span>' : '').join('');
+}
+function sitePop(s) {
+ return '<div class="pop"><h3>' + esc(s.n) + '</h3><div class="meta">' + esc(OWN[s.o] || s.o) + ' · ' + esc(TYPEN[s.t] || s.t) + ' · ' + esc(s.c) + (s.est ? ' · <span class="est">location estimated</span>' : '') + '</div>' +
+  (s.note ? '<p>' + esc(s.note) + '</p>' : '') + ((s.sys || []).length || (s.ac || []).length ? '<div>' + sysList(s.sys) + sysList(s.ac) + '</div><p class="src">Rings drawn on the map from this site.</p>' : '') +
+  '<div class="src">Source: ' + esc(s.src || '—') + '</div></div>';
+}
+
+/* ---- layers */
+const L_sel = L.layerGroup().addTo(map), L_sites = L.layerGroup(), L_naval = L.layerGroup(), L_tracks = L.layerGroup(), L_hubs = L.layerGroup(), L_strikes = L.layerGroup(), L_recent = L.layerGroup(),
+ L_corr = L.layerGroup(), L_zones = L.layerGroup(), L_front = L.layerGroup(), L_units = L.layerGroup(), L_cmp = L.layerGroup(), L_gdelt = L.layerGroup(), L_firms = L.layerGroup(), L_air = L.layerGroup();
+const owners = new Set(store('owners') || Object.keys(OWN));
+const types = new Set(store('types') || Object.keys(TYPEN));
+function buildSites() {
+ L_sites.clearLayers();
+ S.sites.forEach(s => {
+  if (!owners.has(s.o) || !types.has(s.t)) return;
+  const m = L.marker([s.la, s.lo], {icon:glyph(s.t, OC(s.o), s.t === 'nuclear' || s.t === 'hq' ? 17 : 15, s.est), site:s, keyboard:false, riseOnHover:true});
+  m.bindTooltip(esc(s.n), {direction:'top', offset:[0,-6]});
+  m.bindPopup(sitePop(s), {maxWidth:340});
+  m.on('click', () => { const rs = ringsFor(s.n, s.la, s.lo, [...(s.sys || []), ...(s.ac || [])], OC(s.o)); if (rs.length) drawRings(s.n, s.la, s.lo, rs); });
+  L_sites.addLayer(m);
+ });
+ counts();
+}
+function buildHubs() {
+ L_hubs.clearLayers();
+ S.hubs.forEach(h => {
+  const c = L.circle([h.la, h.lo], {pane:'zones', radius:(22 + 28 * Math.log10(h.p / 1000 + 1)) * 1000, color:OC(h.o), weight:1.4, dashArray:'4 4', fillColor:OC(h.o), fillOpacity:0.14});
+  c.bindTooltip(esc(h.n + ' · est. ~' + h.p.toLocaleString()), {sticky:true});
+  c.bindPopup('<div class="pop"><h3>' + esc(h.n) + '</h3><div class="meta">' + esc(OWN[h.o] || h.o) + ' · troop concentration (estimate)</div><p><b style="font-size:18px">~' + esc(h.p.toLocaleString()) + '</b> personnel</p>' + (h.note ? '<p>' + esc(h.note) + '</p>' : '') + '<div class="src">Source: ' + esc(h.src) + '</div></div>');
+  L_hubs.addLayer(c);
+ });
+}
+function buildCorr() {
+ L_corr.clearLayers();
+ const K = {blockade:['#ff5a4e','Blockade'], closure:['#ff8a3d','Closure / restricted'], threat:['#f0b44c','Threat area'], cut:['#ff5a4e','Supply route cut'], ops:['#5b9dff','Operating area'], corridor:['#3ddc84','Shipping corridor']};
+ S.corridors.forEach(c => {
+  const [col, kn] = K[c.k] || ['#c8b8a0', c.k];
+  const pop = '<div class="pop"><h3>' + esc(c.n) + '</h3><div class="meta">' + esc(kn) + ' · since ' + esc(fmtDs(c.from)) + (c.to ? ' – ' + esc(fmtDs(c.to)) : '') + ' · ' + esc(c.st) + '</div><p>' + esc(c.note) + '</p><div class="src">Source: ' + esc(c.src) + '</div></div>';
+  let l;
+  if (c.poly) l = L.polygon(c.poly, {pane:'zones', color:col, weight:1.6, dashArray:'7 5', fillColor:col, fillOpacity:0.13});
+  else l = L.polyline(c.line, {pane:'zones', color:col, weight:c.k === 'cut' ? 2.5 : 3, dashArray:c.k === 'cut' ? '2 8' : c.k === 'blockade' ? '10 6' : '6 6', opacity:0.95});
+  l.bindTooltip(esc(c.n), {sticky:true}); l.bindPopup(pop); L_corr.addLayer(l);
+ });
+}
+function buildZones() {
+ L_zones.clearLayers();
+ S.zones.forEach(z => {
+  const st = {pane:'zones', color:z.col, weight:1.2, dashArray:'3 4', fillColor:z.col, fillOpacity:0.16};
+  const l = z.circle ? L.polygon(gcircle(z.circle[0], z.circle[1], z.circle[2], 64), st) : L.polygon(z.poly, st);
+  l.bindTooltip(esc(z.n), {sticky:true});
+  l.bindPopup('<div class="pop"><h3>' + esc(z.n) + '</h3><div class="meta">' + esc(THN(z.th)) + ' · approximate outline</div>' + (z.note ? '<p>' + esc(z.note) + '</p>' : '') + '<div class="src">Source: ' + esc(z.src) + '</div></div>');
+  L_zones.addLayer(l);
+ });
+}
+
+/* ---- time */
+const T0 = pd('2025-06-01');
+const DAYS = Math.round((TODAY - T0) / 864e5);
+let T = TODAY;
+$('tslider').max = DAYS; $('tslider').value = DAYS;
+function navPos(n, t) {
+ let cur = null; for (const p of n.track) { if (pd(p[0]) <= t) cur = p; }
+ return cur;
+}
+function showTrack(n, col) {
+ L_sel.clearLayers();
+ const pts = n.track.filter(x => pd(x[0]) <= T);
+ if (pts.length > 1) L_sel.addLayer(L.polyline(pts.map(x => [x[1], x[2]]), {color:col, weight:2, opacity:0.9, dashArray:'6 5', interactive:false}));
+ pts.forEach((x, i) => { if (i === pts.length - 1) return; L_sel.addLayer(L.circleMarker([x[1], x[2]], {radius:4, color:col, weight:1.5, fillColor:'#0a0f0e', fillOpacity:1}).bindTooltip(esc(fmtDs(x[0]) + ': ' + x[3]), {direction:'top'})); });
+}
+function buildNaval() {
+ L_naval.clearLayers(); L_tracks.clearLayers();
+ S.naval.forEach((n, idx) => {
+  const p = navPos(n, T); if (!p) return;
+  const col = OC(n.o);
+  const path = n.track.filter(x => pd(x[0]) <= T).map(x => [x[1], x[2]]);
+  if (path.length > 1) L_tracks.addLayer(L.polyline(path, {color:col, weight:1.2, opacity:0.45, dashArray:'2 5', interactive:false}));
+  const m = L.marker([p[1], p[2]], {icon:shipIcon(col, n.k), riseOnHover:true, zIndexOffset:500});
+  const keys = n.sys || [];
+  m.bindTooltip(esc(n.n.replace(/ \(.*?\)/, '').split(' / ')[0]), {permanent:map.getZoom() >= 4, direction:idx % 2 ? 'left' : 'right', offset:[idx % 2 ? -12 : 12, 0], className:'navlab'});
+  m.bindPopup('<div class="pop"><h3>' + esc(n.n) + '</h3><div class="meta">' + esc(n.k) + ' · ' + esc(p[3]) + ' · as of ' + esc(fmtDs(p[0])) + (n.est ? ' · <span class="est">position estimated</span>' : ' · position approximate') + '</div><p>' + esc(n.note) + '</p>' + (keys.length ? '<div>' + sysList(keys) + '</div>' : '') +
+   '<ul>' + n.track.map(x => '<li>' + esc(fmtDs(x[0])) + ': ' + esc(x[3]) + '</li>').join('') + '</ul><div class="src">Source: ' + esc(n.src) + '</div></div>', {maxWidth:360});
+  m.on('click', () => { showTrack(n, col); const rs = ringsFor(n.n, p[1], p[2], keys, col); if (rs.length) drawRings(n.n.split(' (')[0], p[1], p[2], rs); });
+  L_naval.addLayer(m);
+ });
+}
+map.on('zoomend', () => { buildNaval(); unitsByZoom(); gdeltZoom(); buildLabels(); });
+let strikeTh = 'all';
+function inWindow(d) { const x = pd(d); if (x > T) return false; const w = +$('twin').value; return !w || (T - x) / 864e5 <= w; }
+function buildStrikes() {
+ L_strikes.clearLayers(); L_recent.clearLayers();
+ let n = 0;
+ S.strikes.forEach(s => {
+  const [d, la, lo, pl, by, what, th, k, est] = s;
+  if (!inWindow(d)) return;
+  n++;
+  const col = BYC[by] || '#c8b8a0';
+  const r = k ? Math.min(11, 4 + Math.sqrt(k)) : 4.5;
+  const age = (T - pd(d)) / 864e5;
+  const m = L.circleMarker([la, lo], {renderer:canvas, radius:r, color:'#ff5a4e', weight:1.6, fillColor:col, fillOpacity:age < 14 ? 0.95 : 0.75});
+  m.bindTooltip(esc(fmtDs(d) + ' · ' + pl), {direction:'top'});
+  m.bindPopup('<div class="pop"><h3>' + esc(pl) + '</h3><div class="meta">' + esc(fmtDs(d)) + ' · ' + esc(BYN[by] || by) + ' · ' + esc(THN(th)) + (est ? ' · <span class="est">location approximate</span>' : '') + '</div><p>' + esc(what) + '</p>' + (k ? '<p>Killed: <b>' + esc(k) + '</b></p>' : '') + '</div>');
+  m.options.strike = s;
+  L_strikes.addLayer(m);
+  if (age <= 7 && T.getTime() === TODAY.getTime()) L_recent.addLayer(L.marker([la, lo], {interactive:false, icon:L.divIcon({className:'', iconSize:[18,18], iconAnchor:[9,9], html:'<div class="pulse" style="border-color:' + col + '"></div>'})}));
+ });
+ $('lc-strikes') && ($('lc-strikes').textContent = n);
+}
+function setT(days) {
+ T = new Date(T0.getTime() + days * 864e5); T.setHours(0,0,0,0);
+ if (days >= DAYS) T = TODAY;
+ $('tlabel').textContent = T.getTime() === TODAY.getTime() ? 'Today' : fmtD(T);
+ buildStrikes(); buildNaval();
+}
+$('tslider').addEventListener('input', e => setT(+e.target.value));
+$('twin').addEventListener('change', () => buildStrikes());
+let playing = null;
+$('play').onclick = () => {
+ if (playing) { clearInterval(playing); playing = null; $('play').textContent = 'Play'; return; }
+ let d = +$('tslider').value; if (d >= DAYS) d = 0;
+ $('play').textContent = 'Pause';
+ playing = setInterval(() => { d = Math.min(DAYS, d + 4); $('tslider').value = d; setT(d); if (d >= DAYS) { clearInterval(playing); playing = null; $('play').textContent = 'Play'; } }, 260);
+};
+[['Today', null], ['Iran war begins', '2026-02-28'], ['Maduro raid', '2026-01-03'], ['Midnight Hammer', '2025-06-22']].forEach(([lab, d]) => {
+ const b = document.createElement('button'); b.textContent = lab;
+ b.onclick = () => { const v = d ? Math.round((pd(d) - T0) / 864e5) : DAYS; $('tslider').value = v; setT(v); };
+ $('presets').appendChild(b);
+});
+
+/* ---- Ukraine front line (DeepState) */
+const DROP = /prussia|karel|ichkeria|petsamo|salla|estonia|latvia|pechor|kuril/i;
+const enName = n => { const p = String(n || '').split('///'); return (p[1] || p[0] || '').trim(); };
+function flStyle(f) {
+ const n = f.properties.name || '';
+ if (/unknown status|статус невідомий/i.test(n)) return {color:'#a8a8a8', weight:0.6, fillColor:'#9a9a9a', fillOpacity:0.28};
+ if (/liberated|звільнено/i.test(n)) return {color:'#3ccf8e', weight:0.4, opacity:0.35, fillColor:'#3ccf8e', fillOpacity:0.04};
+ if (/transnistria|abkhaz|tskhinval/i.test(n)) return {color:'#b38cff', weight:0.8, fillColor:'#b38cff', fillOpacity:0.18};
+ if (/crimea|ordlo|cadr|tuzla/i.test(n)) return {color:'#ff5c5c', weight:0.6, fillColor:'#c2302f', fillOpacity:0.38};
+ return {color:'#ff5c5c', weight:0.6, fillColor:'#e5484d', fillOpacity:0.32};
+}
+function drawFront(data) {
+ L_front.clearLayers(); L_units.clearLayers();
+ if (!data) return;
+ const feats = (data.features || data.map && data.map.features || []).filter(f => !DROP.test(f.properties.name || ''));
+ const polys = feats.filter(f => f.geometry.type === 'Polygon' || f.geometry.type === 'MultiPolygon');
+ L_front.addLayer(L.geoJSON({type:'FeatureCollection', features:polys}, {pane:'zones', style:flStyle, onEachFeature:(f, l) => l.bindTooltip(esc(enName(f.properties.name)), {sticky:true})}));
+ feats.filter(f => f.geometry.type === 'Point').forEach(f => {
+  const n = f.properties.name || '', d = f.properties.description || '', en = enName(n);
+  const [lo, la] = f.geometry.coordinates;
+  let t = null, col = '#ff5c5c';
+  if (/icon=enemy/.test(d) || /geoJSON\.units/.test(n)) t = 'army';
+  else if (/headquarter/.test(d) || /units\.army|units\.corps/.test(n)) t = 'hq';
+  else if (/airport|airbase|airfield/i.test(d + n)) t = 'air';
+  else if (/attack_direction/.test(n)) { t = 'missile'; col = '#ff8a3d'; }
+  else if (/blorussia|Білорус/i.test(n + d)) { t = 'army'; col = '#ffb020'; }
+  else return;
+  const m = L.marker([la, lo], {icon:glyph(t, col, t === 'army' ? 11 : 13), keyboard:false});
+  m.bindTooltip(esc(en), {direction:'top'});
+  const desc = d.replace(/\{icon=[^}]*\}/g, '').replace(/<br\s*\/?>/g, ' ').replace(/<[^>]+>/g, '').trim();
+  m.bindPopup('<div class="pop"><h3>' + esc(en) + '</h3><div class="meta">DeepStateMap · Russian forces' + (t === 'air' ? ' · airfield' : '') + '</div>' + (desc ? '<p>' + esc(desc.slice(0, 300)) + '</p>' : '') + '<div class="src">Source: deepstatemap.live</div></div>');
+  L_units.addLayer(m);
+ });
+ counts();
+}
+function unitsByZoom() { if (!layerOn.units) return; if (map.getZoom() >= 6) map.addLayer(L_units); else map.removeLayer(L_units); }
+async function getJSON(url, ms=20000) {
+ const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
+ try { const r = await fetch(url, {signal:c.signal}); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(t); }
+}
+async function liveFront() {
+ try { const d = await getJSON('https://deepstatemap.live/api/history/last', 40000); FL = {id:d.id, fetched:new Date().toISOString(), features:d.map.features}; direct.deepstate = FL.fetched; drawFront(FL); chips(); } catch (e) { /* keep the collector's copy */ }
+}
+let histList = null;
+async function compareFront(dateStr) {
+ const msg = $('cmpmsg');
+ if (!dateStr) { L_cmp.clearLayers(); msg.textContent = ''; return; }
+ msg.textContent = 'Loading snapshot…';
+ try {
+  if (!histList) histList = await getJSON('https://deepstatemap.live/api/history/public', 60000);
+  const target = pd(dateStr).getTime() / 1000 + 86399;
+  let best = null; for (const h of histList) if (h.id <= target) best = h;
+  if (!best) { msg.textContent = 'No snapshot that early.'; return; }
+  const g = await getJSON('https://deepstatemap.live/api/history/' + best.id + '/geojson', 60000);
+  const polys = g.features.filter(f => (f.geometry.type === 'Polygon' || f.geometry.type === 'MultiPolygon') && !DROP.test(f.properties.name || '') && !/liberated|звільнено/i.test(f.properties.name || ''));
+  L_cmp.clearLayers();
+  L_cmp.addLayer(L.geoJSON({type:'FeatureCollection', features:polys}, {pane:'zones', interactive:false, style:{color:'#f4d35e', weight:1.6, dashArray:'4 3', fill:false}}));
+  if (!map.hasLayer(L_cmp)) map.addLayer(L_cmp);
+  msg.textContent = 'Yellow outline: occupied and grey zones on ' + new Date(best.id * 1000).toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'}) + '.';
+ } catch (e) { msg.textContent = 'Front-line history could not be loaded. It needs internet access and does not work in the Claude snapshot.'; }
+}
+
+/* ---- live layers */
+const gR = e => { const z = map.getZoom(), base = Math.min(8, 2.5 + Math.log2(1 + e.m)); return z < 4 ? Math.max(1.5, base * 0.4) : z < 6 ? base * 0.7 : base; };
+function gdeltZoom() { const z = map.getZoom(); L_gdelt.eachLayer(m => { m.setRadius(gR(m.options.ev)); m.setStyle({fillOpacity:z < 4 ? 0.22 : 0.35, weight:z < 4 ? 0 : 1}); }); }
+function buildGdelt() {
+ L_gdelt.clearLayers();
+ const z = map.getZoom();
+ (LIVE.gdelt || []).forEach(e => {
+  const m = L.circleMarker([e.la, e.lo], {renderer:canvas, ev:e, radius:gR(e), color:'#ff8a3d', weight:z < 4 ? 0 : 1, fillColor:'#ff8a3d', fillOpacity:z < 4 ? 0.22 : 0.35});
+  const u = okUrl(e.u);
+  m.bindPopup('<div class="pop"><h3>' + esc(e.e) + '</h3><div class="meta">' + esc(e.pl) + ' · ' + esc(ago(e.d)) + ' ago · ' + esc(e.m) + ' mentions</div><p>' + esc([e.a1, e.a2].filter(Boolean).join(' → ') || 'Actors not coded') + '</p>' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">Source article</a>' : '') + '<div class="src">GDELT machine-coded event; unverified</div></div>');
+  L_gdelt.addLayer(m);
+ });
+}
+function buildFirms() {
+ L_firms.clearLayers();
+ (LIVE.firms || []).forEach(p => {
+  const m = L.circleMarker([p[0], p[1]], {renderer:canvas, radius:Math.min(6, 1.5 + Math.log2(1 + p[2]) / 1.6), stroke:false, fillColor:'#ffcc66', fillOpacity:0.75});
+  m.bindPopup('<div class="pop"><h3>Thermal anomaly</h3><div class="meta">' + esc(p[3].replace('T', ' ')) + ' · ' + (p[4] === 'N' ? 'night' : 'day') + ' pass</div><p>Fire radiative power ' + esc(p[2]) + ' MW. Could be a strike fire, gas flare or field fire.</p><div class="src">NASA FIRMS VIIRS NOAA-20</div></div>');
+  L_firms.addLayer(m);
+ });
+}
+function buildAir() {
+ L_air.clearLayers();
+ ((LIVE.aircraft || {}).ac || []).forEach(a => {
+  const m = L.marker([a.la, a.lo], {icon:planeIcon(a.tr), zIndexOffset:800});
+  m.bindTooltip(esc((a.f || a.r || a.hex) + ' · ' + (a.ty || '')), {direction:'top'});
+  m.bindPopup('<div class="pop"><h3>' + esc(a.f || a.r || a.hex) + '</h3><div class="meta">' + esc(a.ty || 'type unknown') + ' · reg ' + esc(a.r || '—') + ' · hex ' + esc(a.hex) + '</div><p>Altitude ' + esc(a.al == null ? '—' : a.al) + ' ft · ' + esc(a.gs == null ? '—' : Math.round(a.gs)) + ' kt · squawk ' + esc(a.sq || '—') + '</p><div class="src">ADS-B via adsb.lol, as of ' + esc(ago(LIVE.aircraft.at)) + ' ago. Most military aircraft do not broadcast.</div></div>');
+  L_air.addLayer(m);
+ });
+}
+
+/* ---- layer panel */
+const LAYERS = [
+ ['sites','Bases and installations',L_sites,1,'#5b9dff'],
+ ['naval','Carriers and naval groups',L_naval,1,'#cfe0ff'],
+ ['tracks','All naval tracks',L_tracks,0,'#7f8fa6'],
+ ['hubs','Troop concentrations (est.)',L_hubs,1,'#9aa7a2'],
+ ['strikes','Strikes and attacks',L_strikes,1,'#ff5a4e'],
+ ['recent','Pulse: last 7 days',L_recent,1,'#ff5a4e'],
+ ['corr','Blockades and corridors',L_corr,1,'#ff8a3d'],
+ ['zones','Control and activity zones',L_zones,1,'#a874c9'],
+ ['front','Ukraine front line',L_front,1,'#e5484d'],
+ ['units','Russian units (zoom in)',L_units,1,'#ff5c5c'],
+ ['gdelt','Live conflict events (24 h)',L_gdelt,1,'#ff8a3d'],
+ ['air','Military aircraft (ADS-B)',L_air,1,'#d8f3ff'],
+ ['firms','Fire hotspots (24 h)',L_firms,0,'#ffcc66']
+];
+const layerOn = Object.assign(Object.fromEntries(LAYERS.map(l => [l[0], !!l[3]])), store('layers') || {});
+function panel() {
+ const closed = store('panelClosed') ?? true;
+ $('layers').className = 'panel layers' + (closed ? ' closed' : '');
+ $('layers').innerHTML = '<div class="lhead"><b>Layers</b><button id="ltog" aria-expanded="' + !closed + '">' + (closed ? 'Show' : 'Hide') + '</button></div><div class="lbody">' +
+  '<h4>Map</h4>' + LAYERS.map(l => '<label class="lrow"><input type="checkbox" data-l="' + l[0] + '"' + (layerOn[l[0]] ? ' checked' : '') + '><span class="sw" style="background:' + l[4] + '"></span>' + esc(l[1]) + '<span class="c" id="lc-' + l[0] + '"></span></label>').join('') +
+  '<h4>Strikes, by attacker</h4><div style="display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--mute)">' + Object.keys(BYN).filter(k => S.strikes.some(x => x[4] === k)).map(k => '<span style="display:inline-flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:50%;background:' + BYC[k] + ';box-shadow:0 0 0 1.5px #ff5a4e"></span>' + esc(BYN[k]) + '</span>').join('') + '</div>' +
+  '<h4>Owners</h4><div class="owners" id="owners">' + Object.keys(OWN).map(o => '<button data-o="' + o + '" class="' + (owners.has(o) ? 'on' : '') + '"><span class="sw" style="background:' + OC(o) + '"></span>' + esc(o === 'other' ? 'Other' : o) + '</button>').join('') + '</div>' +
+  '<h4>Installation types</h4><div class="owners" id="types">' + Object.keys(TYPEN).map(t => '<button data-t="' + t + '" class="' + (types.has(t) ? 'on' : '') + '"><svg width="12" height="12" viewBox="0 0 16 16" fill="#cfdad6" stroke="#cfdad6">' + SH[t] + '</svg>' + esc(TYPEN[t]) + '</button>').join('') + '</div>' +
+  '<h4>Ranges</h4><button class="lrow" id="allad" style="border:1px solid var(--line);background:var(--p2);border-radius:6px;padding:4px 8px;width:100%">Air-defense umbrellas in view</button>' +
+  '<h4>Front line compare</h4><input type="date" id="cmpdate" min="2022-04-03" style="width:100%;border:1px solid var(--line);background:var(--p2);border-radius:6px;padding:6px;font-size:16px" aria-label="Compare front line with date"><div id="cmpmsg" style="font-size:11px;color:var(--mute);margin-top:4px"></div>' +
+  '<h4>Basemap</h4>' + [['vector','Country outlines (offline)'],['dark','Dark map with place names'],['sat','Satellite with place names']].map(([v, n]) => '<label class="lrow"><input type="radio" name="base" value="' + v + '"' + (baseMode === v ? ' checked' : '') + '>' + n + '</label>').join('') + '</div>';
+ $('ltog').onclick = () => { store('panelClosed', !$('layers').classList.contains('closed')); panel(); counts(); };
+ document.querySelectorAll('[data-l]').forEach(i => i.onchange = () => { layerOn[i.dataset.l] = i.checked; store('layers', layerOn); applyLayers(); });
+ document.querySelectorAll('#owners button').forEach(b => b.onclick = () => { const o = b.dataset.o; owners.has(o) ? owners.delete(o) : owners.add(o); b.classList.toggle('on'); store('owners', [...owners]); buildSites(); });
+ document.querySelectorAll('#types button').forEach(b => b.onclick = () => { const t = b.dataset.t; types.has(t) ? types.delete(t) : types.add(t); b.classList.toggle('on'); store('types', [...types]); buildSites(); });
+ document.querySelectorAll('input[name=base]').forEach(i => i.onchange = () => setBase(i.value));
+ $('allad').onclick = allAD;
+ const cd = $('cmpdate'); cd.max = TODAY.getFullYear() + '-' + String(TODAY.getMonth() + 1).padStart(2, '0') + '-' + String(TODAY.getDate()).padStart(2, '0'); cd.onchange = () => compareFront(cd.value);
+}
+function applyLayers() {
+ LAYERS.forEach(([k, , lay]) => { if (k === 'units') return unitsByZoom(); if (layerOn[k]) map.addLayer(lay); else map.removeLayer(lay); });
+ if (!layerOn.units) map.removeLayer(L_units);
+}
+function counts() {
+ const set = (k, n) => { const e = $('lc-' + k); if (e) e.textContent = n; };
+ set('sites', L_sites.getLayers().length); set('naval', L_naval.getLayers().length); set('hubs', S.hubs.length); set('corr', S.corridors.length); set('zones', S.zones.length);
+ set('strikes', L_strikes.getLayers().length); set('gdelt', (LIVE.gdelt || []).length); set('firms', (LIVE.firms || []).length); set('air', ((LIVE.aircraft || {}).ac || []).length); set('units', L_units.getLayers().length);
+}
+
+/* ---- theater bar */
+let curTh = 'global';
+function thbar() {
+ $('thbar').innerHTML = S.theaters.map(t => '<button role="tab" data-th="' + t.id + '" class="' + (t.id === curTh ? 'on' : '') + '" aria-selected="' + (t.id === curTh) + '">' + (t.level ? '<span class="lvl l' + t.level + '"></span>' : '') + esc(t.name) + '</button>').join('');
+ $('thbar').querySelectorAll('button').forEach(b => b.onclick = () => goTh(b.dataset.th, true));
+}
+function goTh(id, push) {
+ const t = TH[id] || TH.global; curTh = t.id;
+ map.flyTo(t.c, t.z, {duration:0.8});
+ thbar();
+ $('fth').value = t.id === 'global' ? 'all' : t.id; renderFeed();
+ if (push) { if (t.id === 'global') history.replaceState(null, '', location.pathname + location.search); else location.hash = t.id; }
+}
+addEventListener('hashchange', () => { const h = location.hash.slice(1); if (TH[h] && h !== curTh) goTh(h); });
+
+/* ------------------------------------------------------------------ feeds */
+const RX = {}; Object.entries((LIVE.sources || {}).rx || {}).forEach(([k, v]) => { try { RX[k] = new RegExp(v, 'i'); } catch (e) {} });
+let CONFLICT = null; try { CONFLICT = new RegExp((LIVE.sources || {}).conflict || 'strike|attack|missile|drone|troop|militar|war\\b', 'i'); } catch (e) {}
+const tagText = t => Object.keys(RX).filter(k => RX[k].test(t || ''));
+let tab = store('tab') || 'news';
+const extra = {bluesky:[], masto:[], lemmy:[]};
+const seen = new Set(store('seen') || []);
+const pool = () => ({
+ news: (LIVE.news || []).map(r => ({kind:'news', d:r.d, src:r.s, title:r.t, u:r.u, th:r.th, top:r.top})),
+ people: merge([...(LIVE.telegram || []), ...(LIVE.bluesky || []), ...extra.bluesky]),
+ forums: merge([...(LIVE.forums || []), ...extra.masto, ...extra.lemmy]),
+ events: (LIVE.gdelt || []).slice().sort((a, b) => a.d < b.d ? 1 : -1).slice(0, 400).map(e => ({kind:'event', d:e.d, src:e.e, title:e.pl, u:e.u, th:e.th ? [e.th] : [], e}))
+});
+function merge(arr) { const m = new Map(); arr.forEach(r => { const k = r.u || r.t; if (k && !m.has(k)) m.set(k, r); }); return [...m.values()].sort((a, b) => a.d < b.d ? 1 : -1); }
+function srcOptions() {
+ const opts = {news:[['all','All sources'],['top','Major outlets']], people:[['all','All platforms'],['telegram','Telegram'],['bluesky','Bluesky'],['journalist','Journalists'],['osint','OSINT'],['eyewitness','Citizen / eyewitness'],['state','State and official']], forums:[['all','All forums'],['lemmy','Lemmy'],['mastodon','Mastodon']], events:[['all','All event types'],['19','Fighting'],['18','Assaults and bombings'],['20','Mass violence'],['15','Military posture']]}[tab];
+ const cur = $('fsrc').value;
+ $('fsrc').innerHTML = opts.map(([v, n]) => '<option value="' + v + '">' + esc(n) + '</option>').join('');
+ if (opts.some(o => o[0] === cur)) $('fsrc').value = cur;
+}
+$('fth').innerHTML = '<option value="all">All theaters</option>' + S.theaters.filter(t => t.id !== 'global').map(t => '<option value="' + t.id + '">' + esc(t.name) + '</option>').join('');
+function passSrc(r) {
+ const v = $('fsrc').value; if (v === 'all') return true;
+ if (tab === 'news') return v === 'top' ? r.top : true;
+ if (tab === 'events') return (r.e.c || '').slice(0, 2) === v;
+ const k = (r.k || '').toLowerCase();
+ if (v === 'telegram' || v === 'bluesky' || v === 'lemmy' || v === 'mastodon') return r.p === v;
+ if (v === 'journalist') return /journalist|outlet|analyst|media/.test(k) && !/state|official/.test(k);
+ if (v === 'osint') return /osint|ship|milblogger/.test(k);
+ if (v === 'eyewitness') return /citizen|independent|forum/.test(k);
+ if (v === 'state') return /state|official/.test(k);
+ return true;
+}
+function renderFeed() {
+ const P = pool(), list = P[tab] || [], th = $('fth').value, q = $('fq').value.trim().toLowerCase();
+ ['news','people','forums','events'].forEach(k => $('n-' + k).textContent = (P[k] || []).length + ' items');
+ const rows = list.filter(r => (th === 'all' || (r.th || []).includes(th)) && passSrc(r) && (!q || ((r.title || '') + ' ' + (r.t || '') + ' ' + (r.src || '') + ' ' + (r.a || '')).toLowerCase().includes(q))).slice(0, 150);
+ const notes = {news:'Headlines from wires, outlets and search feeds, newest first. Collector snapshot ' + ago((LIVE.at || {}).news) + ' ago.',
+  people:'Journalists, outlets and OSINT accounts on Bluesky and Telegram. ' + (direct.bluesky ? 'Bluesky read live.' : 'Snapshot ' + ago((LIVE.at || {}).telegram) + ' ago.') + ' Unverified; state media labeled.',
+  forums:'Lemmy forum threads and Mastodon hashtags. ' + (direct.masto ? 'Read live.' : 'Snapshot ' + ago((LIVE.at || {}).forums) + ' ago.'),
+  events:'GDELT machine-coded conflict events from the last 24 hours. Choose one to fly to it.'};
+ $('rnote').textContent = notes[tab];
+ $('feed').innerHTML = rows.length ? rows.map(item).join('') : '<div class="empty">Nothing matches. Try another theater or clear the filter.' + (!LIVE.fetched ? ' The collector has not run yet.' : '') + '</div>';
+ $('feed').querySelectorAll('[data-fly]').forEach(b => b.onclick = () => { const [la, lo] = b.dataset.fly.split(',').map(Number); map.flyTo([la, lo], 8); });
+ $('feed').querySelectorAll('img').forEach(i => i.onerror = () => i.remove());
+ rows.slice(0, 60).forEach(r => seen.add(r.u || r.t)); store('seen', [...seen].slice(-1500));
+}
+const isNew = r => !seen.has(r.u || r.t) && (Date.now() - new Date(r.d)) < 3 * 3600e3;
+function thTags(t) { return (t || []).map(x => '<span class="th">' + esc(THN(x)) + '</span>').join(' '); }
+function item(r) {
+ const nw = isNew(r) ? ' new' : '';
+ const time = '<time datetime="' + esc(r.d) + '" title="' + esc(new Date(r.d).toLocaleString()) + '">' + ago(r.d) + '</time>';
+ if (r.kind === 'news') {
+  const u = okUrl(r.u);
+  return '<div class="it' + nw + '"><div class="h"><b>' + esc(r.src) + '</b>' + thTags(r.th) + time + '</div>' + (u ? '<a class="t" href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(r.title) + '</a>' : '<div class="t">' + esc(r.title) + '</div>') + '</div>';
+ }
+ if (r.kind === 'event') {
+  const e = r.e, u = okUrl(e.u);
+  return '<div class="it"><div class="h"><b>' + esc(e.e) + '</b>' + thTags(r.th) + time + '</div><div class="t">' + esc(e.pl) + ' · ' + esc([e.a1, e.a2].filter(Boolean).join(' → ') || 'actors not coded') + '</div><div class="f"><button data-fly="' + e.la + ',' + e.lo + '" style="border:1px solid var(--line);background:var(--p2);border-radius:6px;padding:2px 8px;font-size:12px;min-height:28px">Show on map</button>' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">Article</a>' : '') + '<span>' + esc(e.m) + ' mentions</span></div></div>';
+ }
+ const u = okUrl(r.u), img = okUrl(r.img), x = r.x && okUrl(r.x.u);
+ const txt = (r.t || '') + (r.body ? '\n' + r.body : '');
+ const tr = r.l && !/^en/.test(r.l) || /[؀-ۿЀ-ӿ]/.test(txt) || r.l === 'es';
+ const plat = {telegram:'Telegram', bluesky:'Bluesky', mastodon:'Mastodon', lemmy:'Lemmy'}[r.p] || r.p;
+ return '<div class="it' + nw + '"><div class="h"><b>' + esc(r.a) + '</b><span class="k">' + esc(plat + ' · ' + (r.k || '')) + '</span>' + thTags(r.th) + time + '</div><div class="t">' + esc(txt) + '</div>' + (img ? '<img loading="lazy" alt="" src="' + esc(img) + '">' : '') +
+  '<div class="f">' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">Open post</a>' : '') + (x ? '<a href="' + esc(x) + '" target="_blank" rel="noopener">' + esc((r.x.t || 'Linked article').slice(0, 60)) + '</a>' : '') + (tr ? '<a href="https://translate.google.com/?sl=auto&amp;tl=en&amp;op=translate&amp;text=' + encodeURIComponent(txt.slice(0, 1500)) + '" target="_blank" rel="noopener">Translate</a>' : '') + (r.views ? '<span>' + esc(r.views) + ' views</span>' : '') + (r.score != null ? '<span>' + esc(r.score) + ' points · ' + esc(r.comments || 0) + ' comments</span>' : '') + (r.v ? '<span>video</span>' : '') + '</div></div>';
+}
+$('tabs').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.t === tab); b.onclick = () => { tab = b.dataset.t; store('tab', tab); $('tabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); srcOptions(); renderFeed(); }; });
+['fth','fsrc'].forEach(id => $(id).addEventListener('change', renderFeed));
+$('fq').addEventListener('input', renderFeed);
+
+/* direct live reads (work when the page is opened from disk with internet) */
+async function liveBluesky() {
+ const hs = ((LIVE.sources || {}).bluesky || []);
+ if (!hs.length) return;
+ const out = []; let ok = 0;
+ for (let i = 0; i < hs.length; i += 6) {
+  await Promise.all(hs.slice(i, i + 6).map(async ([h, k]) => {
+   try {
+    const d = await getJSON('https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?filter=posts_no_replies&limit=20&actor=' + encodeURIComponent(h), 15000); ok++;
+    (d.feed || []).forEach(f => {
+     if (f.reason) return; const p = f.post || {}, rec = p.record || {}, emb = p.embed || {};
+     const ext = emb.external || (emb.media || {}).external || {}; const imgs = emb.images || (emb.media || {}).images || [];
+     const full = (rec.text || '') + ' ' + (ext.title || '') + ' ' + (ext.description || '');
+     const th = tagText(full); if (!th.length || (CONFLICT && !CONFLICT.test(full))) return;
+     if (Date.now() - new Date(rec.createdAt) > 48 * 3600e3) return;
+     out.push({p:'bluesky', a:(p.author || {}).displayName || h, h:'@' + h, k, t:(rec.text || '').slice(0, 700), d:rec.createdAt, u:'https://bsky.app/profile/' + h + '/post/' + String(p.uri || '').split('/').pop(), x:ext.uri ? {t:ext.title, u:ext.uri} : null, img:imgs[0] ? imgs[0].thumb : null, th:th.slice(0, 3)});
+    });
+   } catch (e) {}
+  }));
+ }
+ if (ok) { extra.bluesky = out; direct.bluesky = new Date().toISOString(); chips(); if (tab === 'people') renderFeed(); }
+}
+async function liveMasto() {
+ const tags = ((LIVE.sources || {}).masto || []); const out = []; let ok = 0;
+ const strip = h => { const d = document.createElement('div'); d.innerHTML = String(h || '').replace(/<br\s*\/?>/g, '\n').replace(/<\/p>/g, '\n'); return d.textContent; };
+ const add = (s, src, need) => { const t = strip(s.content); const th = tagText(t); if (need && !(th.length && CONFLICT && CONFLICT.test(t))) return; const m = (s.media_attachments || [])[0]; out.push({p:'mastodon', a:(s.account || {}).display_name || (s.account || {}).username, h:'@' + ((s.account || {}).acct || ''), k:src, t:t.slice(0, 700), d:s.created_at, u:s.url || s.uri, l:s.language, img:m ? m.preview_url : null, th:th.length ? th.slice(0, 3) : tagText('#' + src)}); };
+ await Promise.all([...tags.map(async t => { try { (await getJSON('https://mastodon.social/api/v1/timelines/tag/' + encodeURIComponent(t) + '?limit=30')).forEach(s => add(s, '#' + t)); ok++; } catch (e) {} }),
+  (async () => { try { (await getJSON('https://journa.host/api/v1/timelines/public?local=true&limit=40')).forEach(s => add(s, 'journa.host (journalists)', true)); ok++; } catch (e) {} })()]);
+ if (ok) { extra.masto = out.filter(r => Date.now() - new Date(r.d) < 48 * 3600e3); direct.masto = new Date().toISOString(); chips(); if (tab === 'forums') renderFeed(); }
+}
+async function liveLemmy() {
+ const qs = [['Cuba','caribbean'],['Iran','mideast'],['Ukraine','ukraine'],['Sudan','africa'],['Colombia','colombia'],['Pakistan','afpak'],['Papua','papua']]; const out = []; let ok = 0;
+ await Promise.all(qs.map(async ([q, th]) => { try {
+  const d = await getJSON('https://lemmy.world/api/v3/search?type_=Posts&sort=New&limit=20&q=' + encodeURIComponent(q)); ok++;
+  (d.posts || []).forEach(p => { const po = p.post || {}, co = p.community || {}; const d0 = po.published && !/Z|\+/.test(po.published) ? po.published + 'Z' : po.published; if (Date.now() - new Date(d0) > 72 * 3600e3) return;
+   out.push({p:'lemmy', a:(p.creator || {}).name, h:'c/' + co.name, k:'Forum (' + (co.title || co.name) + ')', t:po.name, body:(po.body || '').slice(0, 400), d:new Date(d0).toISOString(), u:po.ap_id, x:po.url ? {t:null, u:po.url} : null, score:(p.counts || {}).score, comments:(p.counts || {}).comments, th:(tagText(po.name + ' ' + (po.body || '')).slice(0, 3)).concat(tagText(po.name).length ? [] : [th]).slice(0, 3), img:po.thumbnail_url}); });
+ } catch (e) {} }));
+ if (ok) { extra.lemmy = out; direct.masto = direct.masto || new Date().toISOString(); if (tab === 'forums') renderFeed(); }
+}
+function reloadLive() {
+ const s = document.createElement('script'); s.src = 'data/live.js?t=' + Date.now();
+ s.onload = () => { if (window.LIVE && window.LIVE.fetched !== LIVE.fetched) { LIVE = window.LIVE; buildGdelt(); buildFirms(); buildAir(); counts(); ticker(); renderFeed(); briefs(); } chips(); s.remove(); };
+ s.onerror = () => s.remove();
+ document.body.appendChild(s);
+}
+
+/* ------------------------------------------------------------------ briefs */
+function briefs() {
+ $('briefdate').textContent = fmtDs(S.updated);
+ $('briefs').innerHTML = S.theaters.filter(t => t.id !== 'global').map(t => {
+  const latest = (LIVE.news || []).filter(r => (r.th || []).includes(t.id)).slice(0, 4);
+  return '<article class="card" id="brief-' + t.id + '"><div class="ch"><h3>' + esc(t.name) + '</h3><span class="badge l' + t.level + '">' + esc(t.status) + '</span></div><div class="hd">' + esc(t.head) + '</div>' +
+   '<div class="facts">' + t.facts.map(f => '<div class="fact"><b>' + esc(f[1]) + '</b><span>' + esc(f[0]) + '</span></div>').join('') + '</div>' +
+   '<ul>' + t.brief.map(b => '<li>' + esc(b) + '</li>').join('') + '</ul>' +
+   (latest.length ? '<div class="latest"><small>Latest from the feed</small>' + latest.map(r => okUrl(r.u) ? '<a href="' + esc(r.u) + '" target="_blank" rel="noopener">' + esc(r.t) + ' <small>' + esc(r.s) + ' · ' + ago(r.d) + '</small></a>' : '').join('') + '</div>' : '') +
+   '<button class="go" data-th="' + t.id + '">Show on map</button></article>';
+ }).join('');
+ $('briefs').querySelectorAll('.go').forEach(b => b.onclick = () => { goTh(b.dataset.th, true); $('mapbox').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); });
+}
+
+/* ------------------------------------------------------------------ posture gantt + troops */
+function gantt() {
+ const el = $('gantt'), W = Math.max(560, el.clientWidth - 24), rows = S.posture, lw = Math.min(210, W * 0.3), rh = 24, top = 26, H = top + rows.length * rh + 44;
+ const g0 = pd('2025-08-01'), g1 = TODAY, x = d => lw + (d - g0) / (g1 - g0) * (W - lw - 10);
+ const col = {caribbean:'#5b9dff', mideast:'#ff8a3d'};
+ let s = '<svg width="' + W + '" height="' + H + '" role="img" aria-label="Force posture timeline"><defs>' + ['caribbean','mideast'].map(k => '<linearGradient id="fa-' + k + '"><stop offset="0" stop-color="' + col[k] + '" stop-opacity=".15"/><stop offset="1" stop-color="' + col[k] + '" stop-opacity=".9"/></linearGradient><linearGradient id="fb-' + k + '"><stop offset="0" stop-color="' + col[k] + '" stop-opacity=".9"/><stop offset="1" stop-color="' + col[k] + '" stop-opacity=".15"/></linearGradient>').join('') + '</defs>';
+ for (let m = new Date(g0); m <= g1; m.setMonth(m.getMonth() + 1)) { const X = x(m); s += '<line x1="' + X + '" x2="' + X + '" y1="' + (top - 6) + '" y2="' + (H - 36) + '" stroke="#26332f"/>'; if (m.getMonth() % 2 === 0) s += '<text x="' + (X + 3) + '" y="' + (top - 10) + '" fill="#94a59f" font-size="11">' + m.toLocaleDateString('en-US', {month:'short'}) + (m.getMonth() === 0 ? ' ' + m.getFullYear() : '') + '</text>'; }
+ [['2026-01-03','Maduro raid'],['2026-02-28','Iran war'],['2026-04-08','Ceasefire'],['2026-06-17','Memorandum'],['2026-07-07','Truce collapses'],['2026-12-24','Cuba buildup']].forEach(([d, lab], i) => { const X = x(pd(d)); s += '<line x1="' + X + '" x2="' + X + '" y1="' + top + '" y2="' + (H - 34) + '" stroke="#ff5a4e" stroke-dasharray="3 3" opacity=".7"/><text x="' + X + '" y="' + (H - 6 - (i % 2) * 14) + '" fill="#ff8f86" font-size="10.5" text-anchor="' + (X > W - 60 ? 'end' : 'middle') + '">' + esc(lab) + '</text>'; });
+ rows.forEach((r, i) => {
+  const [lab, th, a, b, ea, eb] = r, y = top + i * rh, xa = x(pd(a)), xb = x(b ? pd(b) : g1), w = Math.max(3, xb - xa), c = col[th] || '#c8b8a0';
+  s += '<text x="' + (lw - 8) + '" y="' + (y + 15) + '" fill="#cfdad6" font-size="12" text-anchor="end">' + esc(lab.length > 30 ? lab.slice(0, 29) + '…' : lab) + '</text>';
+  const seg = (X, ww, fill) => '<rect x="' + X + '" y="' + (y + 5) + '" width="' + Math.max(1, ww) + '" height="14" rx="3" fill="' + fill + '"/>';
+  const ed = Math.min(w * 0.3, 26);
+  s += '<g data-tip="' + esc(lab + ' · ' + THN(th) + ' · ' + fmtDs(a) + ' – ' + (b ? fmtDs(b) : 'present') + (ea || eb ? ' (dates partly estimated)' : '')) + '">' + (ea ? seg(xa, ed, 'url(#fa-' + th + ')') : '') + seg(xa + (ea ? ed : 0), w - (ea ? ed : 0) - (eb ? ed : 0), c) + (eb ? seg(xb - ed, ed, 'url(#fb-' + th + ')') : '') + (!b ? '<circle cx="' + xb + '" cy="' + (y + 12) + '" r="4" fill="' + c + '" stroke="#0a0f0e" stroke-width="2"/>' : '') + '<rect x="0" y="' + y + '" width="' + W + '" height="' + rh + '" fill="transparent"/></g>';
+ });
+ s += '<g font-size="11" fill="#94a59f"><rect x="' + lw + '" y="' + (H - 4) + '" width="0" height="0"/></g></svg>';
+ el.innerHTML = '<div style="display:flex;gap:14px;font-size:12px;color:var(--mute);margin-bottom:6px"><span><span class="sw" style="display:inline-block;background:#5b9dff"></span> Caribbean</span><span><span class="sw" style="display:inline-block;background:#ff8a3d"></span> Middle East</span></div>' + s;
+ tips(el);
+}
+function troops() {
+ const el = $('troops'), W = Math.max(260, el.clientWidth - 24), H = 300, pts = S.caribTroops, pl = 44, pb = 28, pt = 34;
+ const d0 = pd(pts[0][0]), d1 = TODAY, x = d => pl + (d - d0) / (d1 - d0) * (W - pl - 12), y = v => pt + (1 - v / 16000) * (H - pt - pb);
+ let s = '<svg width="' + W + '" height="' + H + '" role="img" aria-label="US personnel in the Caribbean">';
+ [0, 5000, 10000, 15000].forEach(v => s += '<line x1="' + pl + '" x2="' + (W - 10) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#26332f"/><text x="' + (pl - 6) + '" y="' + (y(v) + 4) + '" fill="#94a59f" font-size="11" text-anchor="end">' + (v / 1000) + 'k</text>');
+ for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; s += '<line x1="' + x(pd(a[0])) + '" y1="' + y(a[1]) + '" x2="' + x(pd(b[0])) + '" y2="' + y(b[1]) + '" stroke="#5b9dff" stroke-width="2.5"' + (b[2] ? ' stroke-dasharray="5 4" opacity=".7"' : '') + '/>'; }
+ pts.forEach(p => s += '<g data-tip="' + esc(fmtDs(p[0]) + ': ' + (p[2] ? 'est. ' : '') + '~' + p[1].toLocaleString() + ' US personnel') + '"><circle cx="' + x(pd(p[0])) + '" cy="' + y(p[1]) + '" r="' + (p[2] ? 4 : 5) + '" fill="' + (p[2] ? '#0a0f0e' : '#5b9dff') + '" stroke="#5b9dff" stroke-width="2"/><circle cx="' + x(pd(p[0])) + '" cy="' + y(p[1]) + '" r="12" fill="transparent"/></g>');
+ [[pts[0][0], 'Aug 2025'], ['2026-01-01', 'Jan 2026'], ['2026-07-01', 'Jul 2026']].forEach(([d, l]) => s += '<text x="' + x(pd(d)) + '" y="' + (H - 8) + '" fill="#94a59f" font-size="11" text-anchor="middle">' + l + '</text>');
+ s += '<text x="' + pl + '" y="16" fill="#e8efec" font-size="13" font-weight="600">US personnel in the Caribbean</text><text x="' + pl + '" y="30" fill="#94a59f" font-size="11">Reported figures; dashed points are estimates</text></svg>';
+ el.innerHTML = s; tips(el);
+}
+function tips(el) {
+ const tip = $('gtip');
+ el.querySelectorAll('[data-tip]').forEach(g => { g.addEventListener('mousemove', e => { tip.textContent = g.dataset.tip; tip.style.display = 'block'; tip.style.left = Math.min(innerWidth - 290, e.clientX + 12) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; }); g.addEventListener('mouseleave', () => tip.style.display = 'none'); });
+}
+
+/* ------------------------------------------------------------------ strike table */
+function stable() {
+ const th = $('sth').value, by = $('sby').value, q = $('sq').value.trim().toLowerCase();
+ const rows = S.strikes.filter(s => (th === 'all' || s[6] === th) && (by === 'all' || s[4] === by) && (!q || (s[3] + ' ' + s[5]).toLowerCase().includes(q))).sort((a, b) => a[0] < b[0] ? 1 : -1);
+ $('scount').textContent = rows.length + ' of ' + S.strikes.length + ' logged';
+ $('stable').tBodies[0].innerHTML = rows.map((s, i) => '<tr class="click" data-i="' + S.strikes.indexOf(s) + '" tabindex="0"><td class="n" style="text-align:left">' + esc(fmtDs(s[0])) + '</td><td>' + esc(THN(s[6])) + '</td><td>' + esc(s[3]) + (s[8] ? ' <span style="color:var(--warn)">est.</span>' : '') + '</td><td><span class="by"><i style="background:' + (BYC[s[4]] || '#c8b8a0') + '"></i>' + esc(BYN[s[4]] || s[4]) + '</span></td><td>' + esc(s[5]) + '</td><td class="n">' + (s[7] ? esc(s[7]) : '') + '</td></tr>').join('');
+ $('stable').tBodies[0].querySelectorAll('tr').forEach(tr => { const go = () => { const s = S.strikes[+tr.dataset.i]; $('tslider').value = DAYS; $('twin').value = '0'; setT(DAYS); if (!layerOn.strikes) { layerOn.strikes = true; panel(); applyLayers(); } map.flyTo([s[1], s[2]], 7); setTimeout(() => L_strikes.eachLayer(m => { if (m.options.strike === s) m.openPopup(); }), 900); $('mapbox').scrollIntoView({behavior:'smooth'}); }; tr.onclick = go; tr.onkeydown = e => { if (e.key === 'Enter') go(); }; });
+}
+$('sth').innerHTML = '<option value="all">All theaters</option>' + S.theaters.filter(t => t.id !== 'global').map(t => '<option value="' + t.id + '">' + esc(t.name) + '</option>').join('');
+$('sby').innerHTML = '<option value="all">Any attacker</option>' + Object.keys(BYN).filter(k => S.strikes.some(s => s[4] === k)).map(k => '<option value="' + k + '">' + esc(BYN[k]) + '</option>').join('');
+['sth','sby'].forEach(id => $(id).addEventListener('change', stable)); $('sq').addEventListener('input', stable);
+
+/* ------------------------------------------------------------------ country table */
+let csort = {k:'gdp', dir:-1};
+function ctable() {
+ const th = $('cth').value;
+ const rows = E.rows.filter(r => th === 'all' || (r.th || []).includes(th)).slice().sort((a, b) => { const k = csort.k, va = a[k], vb = b[k]; if (va == null) return 1; if (vb == null) return -1; return (typeof va === 'string' ? va.localeCompare(vb) : va - vb) * csort.dir; });
+ $('ccount').textContent = rows.length + ' countries';
+ const pct = v => v == null ? '—' : (v > 0 ? '+' : '') + num(v, 1) + '%';
+ $('ctable').tBodies[0].innerHTML = rows.map(r => '<tr><td class="name"><b>' + esc(r.n) + '</b></td><td class="n">' + (r.gdp == null ? '—' : num(r.gdp, r.gdp > 100 ? 0 : 1)) + '</td><td class="n ' + (r.g < 0 ? 'dn' : '') + '" title="' + esc(r.gsrc || 'IMF') + '">' + pct(r.g) + (r.gsrc ? '*' : '') + '</td><td class="n">' + (r.inf == null ? '—' : num(r.inf, 1) + '%') + '</td><td class="n">' + (r.un == null ? '—' : num(r.un, 1) + '%') + '</td><td class="n">' + (r.debt == null ? '—' : num(r.debt, 0) + '%') + '</td><td class="n">' + (r.pc == null ? '—' : '$' + num(r.pc, 0)) + '</td><td class="n">' + (r.mil == null ? '—' : num(r.mil, r.mil > 10 ? 0 : 1) + ' <small style="color:var(--dim)">' + esc(r.milyr) + '</small>') + '</td><td class="n">' + (r.milgdp == null ? '—' : num(r.milgdp, 1) + '%') + '</td><td class="n">' + (r.pers == null ? '—' : num(r.pers, 0)) + '</td><td style="min-width:240px;color:#cfdad6">' + esc(r.note || '') + '</td></tr>').join('');
+ $('ctable').tHead.querySelectorAll('th').forEach(h => { h.setAttribute('aria-sort', h.dataset.k === csort.k ? (csort.dir > 0 ? 'ascending' : 'descending') : 'none'); });
+}
+$('cth').innerHTML = '<option value="all">All theaters</option>' + S.theaters.filter(t => t.id !== 'global').map(t => '<option value="' + t.id + '">' + esc(t.name) + '</option>').join('');
+$('cth').addEventListener('change', ctable);
+$('ctable').tHead.querySelectorAll('th[data-k]').forEach(h => h.onclick = () => { csort = {k:h.dataset.k, dir:csort.k === h.dataset.k ? -csort.dir : (h.dataset.k === 'n' || h.dataset.k === 'note' ? 1 : -1)}; ctable(); });
+$('econlead').textContent = 'GDP, growth and inflation are 2026 IMF projections; military spending and armed forces are the latest year available. ' + (E.asof || '') + ' Sort by any column.';
+
+/* ------------------------------------------------------------------ boot */
+function boot() {
+ $('maploading').remove();
+ buildSites(); buildHubs(); buildCorr(); buildZones(); setT(DAYS); drawFront(FL); buildGdelt(); buildFirms(); buildAir();
+ panel(); applyLayers(); thbar(); srcOptions(); renderFeed(); chips(); ticker(); briefs(); gantt(); troops(); stable(); ctable();
+ const b = store('base'); setBase(b || 'dark');
+ const h = location.hash.slice(1); if (TH[h]) goTh(h); else if (h && document.getElementById(h)) document.getElementById(h).scrollIntoView();
+ $('foot').textContent = 'Curated layer compiled ' + fmtDs(S.updated) + '. Live collector snapshot: ' + (LIVE.fetched ? new Date(LIVE.fetched).toLocaleString() : 'not yet run') + '. Positions and ranges are approximate; posts and machine-coded events are unverified.';
+ setTimeout(liveBluesky, 1500); setTimeout(liveMasto, 2500); setTimeout(liveLemmy, 3500); setTimeout(liveFront, 5000);
+ setTimeout(() => { if (direct.bluesky || direct.masto || direct.deepstate) return; const n = $('snap'); n.hidden = false; const when = LIVE.fetched ? new Date(LIVE.fetched).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'}) : '(never)'; const away = SITE && !location.href.startsWith(SITE); n.innerHTML = 'Snapshot mode: this copy cannot reach live sources, so it shows data collected ' + esc(when) + '.' + (away ? ' <a href="' + esc(SITE) + '" target="_blank" rel="noopener">Open the live version</a>.' : ''); }, 45000);
+ setInterval(reloadLive, 120000); setInterval(liveBluesky, 180000); setInterval(liveMasto, 120000); setInterval(liveLemmy, 300000); setInterval(liveFront, 1800000);
+ setInterval(() => { chips(); }, 60000);
+ const ro = new ResizeObserver(() => { gantt(); troops(); }); ro.observe($('posture'));
+}
+boot();
+}
+</script>
+</body>
+</html>
