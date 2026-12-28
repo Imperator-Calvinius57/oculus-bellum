@@ -14,7 +14,7 @@ theaters: [
    head:'US aircraft struck drone and missile sites in Havana overnight (Dec 28); Trump warns of a "crippling" attack if Cuba responds.',
    short:["Dec 28: US struck Cuban drone and missile sites in Havana (AP, Reuters).", "F-35s dropped Small Diameter Bombs on a weapons facility (Breaking Defense).", "Trump warns of a \"crippling\" attack if Cuba responds; Brazil leads regional condemnation."],
    brief:[
-    'Dec 28: overnight US strikes hit weapons sites tied to Cuba's drone and missile program in Havana, including near the Casablanca neighborhood. Trump called Cuba a "direct threat" and said the US "may go all the way" (AP, Reuters, NBC, Guardian).',
+    'Dec 28: overnight US strikes hit weapons sites tied to Cuba\'s drone and missile program in Havana, including near the Casablanca neighborhood. Trump called Cuba a "direct threat" and said the US "may go all the way" (AP, Reuters, NBC, Guardian).',
     'Trump warned of a "crippling" attack if Cuba responds. Brazil led Latin American condemnation; AP describes a diplomatic rupture. Casualty figures not yet confirmed.',
     'Dec 24: the expeditionary sea base USS Hershel "Woody" Williams, carrying four 160th SOAR Black Hawks, sailed about 7 miles off eastern Cuba; the littoral combat ship USS Minneapolis-Saint Paul was seen off Las Tunas (Yahoo/IBT, Reuters-verified video).',
     'Dec 25–26: at least 22 USAF tankers repositioned to Florida in one day and three HC-130J rescue planes flew to the Florida Keys (AFP flight-data count).',
